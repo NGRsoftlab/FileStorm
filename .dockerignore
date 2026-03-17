@@ -1,0 +1,10 @@
+.git
+.gitignore
+README.md
+Dockerfile
+.dockerignore
+*.log
+.env
+.DS_Store
+docs/
+generated_files/

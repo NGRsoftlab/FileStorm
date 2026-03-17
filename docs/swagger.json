@@ -1,0 +1,309 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "contact": {}
+    },
+    "paths": {
+        "/api/v1/batch-generate": {
+            "post": {
+                "description": "Инициирует процесс генерации файлов с заданными параметрами",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Generation"
+                ],
+                "summary": "Запуск пакетной генерации файлов",
+                "parameters": [
+                    {
+                        "description": "Параметры генерации",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.BatchGenerateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Успешный запуск генерации",
+                        "schema": {
+                            "$ref": "#/definitions/models.BatchGenerateResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Ошибка валидации параметров",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/batch-generate/{task_id}/cancel": {
+            "post": {
+                "description": "Прерывает выполнение пакетной генерации по ID задачи",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Generation"
+                ],
+                "summary": "Отмена генерации",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID задачи генерации",
+                        "name": "task_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Задача отменена",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Задача не найдена",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/batch-generate/{task_id}/status": {
+            "get": {
+                "description": "Возвращает текущий статус пакетной генерации",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Generation"
+                ],
+                "summary": "Статус генерации",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID задачи генерации",
+                        "name": "task_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Статус задачи",
+                        "schema": {
+                            "$ref": "#/definitions/models.GenerationTask"
+                        }
+                    },
+                    "404": {
+                        "description": "Задача не найдена",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/file-config/output-path": {
+            "get": {
+                "description": "Возвращает текущий путь, куда сохраняются сгенерированные файлы",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "File Management"
+                ],
+                "summary": "Получить текущий путь для генерации файлов",
+                "responses": {
+                    "200": {
+                        "description": "Текущий путь",
+                        "schema": {
+                            "$ref": "#/definitions/models.FileConfig"
+                        }
+                    },
+                    "500": {
+                        "description": "Ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Устанавливает новый путь для сохранения файлов и создаёт директорию, если её нет",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "File Management"
+                ],
+                "summary": "Установить новый путь для генерации файлов",
+                "parameters": [
+                    {
+                        "description": "Новый путь",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SetOutputPathRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Обновлённый путь",
+                        "schema": {
+                            "$ref": "#/definitions/models.FileConfig"
+                        }
+                    },
+                    "400": {
+                        "description": "Некорректный запрос",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Ошибка создания директории",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/status": {
+            "get": {
+                "description": "Возвращает статус работы сервера",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Проверка статуса сервера",
+                "responses": {
+                    "200": {
+                        "description": "Server is running",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "models.BatchGenerateRequest": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "duration_hours": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "file_type": {
+                    "type": "string",
+                    "example": "binary"
+                },
+                "rate_per_minute": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "size_mb": {
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
+        "models.BatchGenerateResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "filenames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "message": {
+                    "type": "string"
+                },
+                "task_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.FileConfig": {
+            "type": "object",
+            "properties": {
+                "output_path": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.GenerationTask": {
+            "type": "object",
+            "properties": {
+                "duration_hours": {
+                    "type": "integer"
+                },
+                "generated_files": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "size_mb": {
+                    "type": "integer"
+                },
+                "start_time": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "\"running\", \"completed\", \"cancelled\"",
+                    "type": "string"
+                },
+                "total_files": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.SetOutputPathRequest": {
+            "type": "object",
+            "required": [
+                "path"
+            ],
+            "properties": {
+                "path": {
+                    "type": "string"
+                }
+            }
+        }
+    }
+}
