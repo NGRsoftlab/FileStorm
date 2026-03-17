@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/mp_fileGen.iml" filepath="$PROJECT_DIR$/.idea/mp_fileGen.iml" />
+      <module fileurl="file://$PROJECT_DIR$/../file-generator/.idea/file-generator.iml" filepath="$PROJECT_DIR$/../file-generator/.idea/file-generator.iml" />
     </modules>
   </component>
 </project>

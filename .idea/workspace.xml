@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="ALL" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="1b24dcec-18b4-4aab-815f-c294f12491cc" name="Changes" comment="initial commit">
+      <change afterPath="$PROJECT_DIR$/../file-generator/.dockerignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/.name" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/file-generator.iml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/go.imports.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/modules.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/Dockerfile" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/cmd/generator/main.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/configs/config.yaml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/docs/docs.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/docs/swagger.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/docs/swagger.yaml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/file-generator.tar" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/generated_files/file_1772624706313661000.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/generated_files/file_1772624736464620000.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/go.mod" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/go.sum" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/internal/api/handler.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/internal/config/config.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/internal/generator/formats.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/internal/generator/generator.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/internal/models/file_config.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/internal/models/models.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/internal/service/file_service.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/pkg/utils/utils.go" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/scripts/deploy.sh" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/scripts/test-api.sh" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/../file-generator/test_server.go" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Go File" />
+      </list>
+    </option>
+  </component>
+  <component name="GOROOT" url="file:///usr/local/go" />
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/../file-generator" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 7
+}</component>
+  <component name="ProjectId" id="3AODUw1HU6Nmn4peS44ikaPmyO8" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "DefaultGoTemplateProperty": "Go File",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.GoLinterPluginOnboardingV2": "true",
+    "RunOnceActivity.GoLinterPluginStorageMigration": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.go.analysis.ui.options.defaults": "true",
+    "RunOnceActivity.go.formatter.settings.were.checked": "true",
+    "RunOnceActivity.go.modules.go.list.on.any.changes.was.set": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "SHELLCHECK.PATH": "/Users/denisisangulov/Library/Application Support/JetBrains/GoLand2025.3/plugins/Shell Script/shellcheck",
+    "git-widget-placeholder": "main",
+    "last_opened_file_path": "/Users/denisisangulov",
+    "onboarding.tips.debug.path": "/Users/denisisangulov/Desktop/NGR/mp_fileGen/main.go"
+  }
+}]]></component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/cmd/generator" />
+    </key>
+  </component>
+  <component name="RunManager">
+    <configuration default="true" type="GoApplicationRunConfiguration" factoryName="Go Application">
+      <module name="file-generator" />
+      <working_directory value="$PROJECT_DIR$" />
+      <kind value="FILE" />
+      <directory value="$PROJECT_DIR$" />
+      <filePath value="$PROJECT_DIR$" />
+      <method v="2" />
+    </configuration>
+    <configuration default="true" type="GoTestRunConfiguration" factoryName="Go Test">
+      <module name="file-generator" />
+      <working_directory value="$PROJECT_DIR$" />
+      <kind value="DIRECTORY" />
+      <directory value="$PROJECT_DIR$" />
+      <filePath value="$PROJECT_DIR$" />
+      <framework value="gotest" />
+      <method v="2" />
+    </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-gosdk-72a9cf600ed8-dfa3e7267ae0-org.jetbrains.plugins.go.sharedIndexes.bundled-GO-253.31033.129" />
+        <option value="bundled-js-predefined-d6986cc7102b-9b0f141eb926-JavaScript-GO-253.31033.129" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="1b24dcec-18b4-4aab-815f-c294f12491cc" name="Changes" comment="" />
+      <created>1772454742363</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1772454742363</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="initial commit" />
+    <option name="LAST_COMMIT_MESSAGE" value="initial commit" />
+  </component>
+</project>
