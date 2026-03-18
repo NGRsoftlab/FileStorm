@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"bufio"
 	"encoding/json"
 	"file-generator/internal/models"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	_ "sync/atomic" // добавлен импорт
@@ -17,6 +19,7 @@ import (
 type Generator struct {
 	outputPath  string
 	fileCounter int64
+	maxWorkers  int                               // максимальное число горутин
 	tasks       map[string]*models.GenerationTask // явно указываем пакет
 	cancelChans map[string]chan struct{}          // каналы для отмены
 	mu          sync.RWMutex
@@ -26,6 +29,7 @@ func NewGenerator(outputPath string) *Generator {
 	return &Generator{
 		outputPath:  outputPath,
 		fileCounter: 0,
+		maxWorkers:  10,                                      // число горутин (вроде надо начать с 10)
 		tasks:       make(map[string]*models.GenerationTask), // явно указываем пакет
 		cancelChans: make(map[string]chan struct{}),
 	}
@@ -35,28 +39,27 @@ func (g *Generator) GenerateFile(filename string, sizeMB int) error {
 	filePath := filepath.Join(g.outputPath, filename)
 	log.Printf("Attempting to create file: %s (size: %d MB)", filePath, sizeMB)
 
+	// Уникальный seed для каждого файла
+	seed := time.Now().UnixNano() ^ int64(len(filename))
+	rng := rand.New(rand.NewSource(seed))
+
 	file, err := os.Create(filePath)
 	if err != nil {
 		log.Printf("Failed to create file: %v", err)
 		return err
 	}
-	defer func() {
-		if err := file.Close(); err != nil {
-			log.Printf("Error closing file: %v", err)
-		}
-	}()
+	defer file.Close()
 
 	sizeBytes := int64(sizeMB) * 1024 * 1024
-	buffer := make([]byte, 64*1024) // 64 KB buffer
+	buffer := make([]byte, 4*1024*1024) // 4 MB buffer
 
 	for written := int64(0); written < sizeBytes; {
-		n, err := rand.Read(buffer)
-		if err != nil {
-			log.Printf("Failed to read random data: %v", err)
-			return err
+		// Заполняем буфер псевдослучайными данными
+		for i := range buffer {
+			buffer[i] = byte(rng.Intn(256))
 		}
 
-		toWrite := n
+		toWrite := len(buffer)
 		if written+int64(toWrite) > sizeBytes {
 			toWrite = int(sizeBytes - written)
 		}
@@ -68,7 +71,9 @@ func (g *Generator) GenerateFile(filename string, sizeMB int) error {
 		}
 
 		written += int64(toWrite)
-		log.Printf("Written %d bytes so far", written)
+		if written%(100*1024*1024) == 0 {
+			log.Printf("Written %d bytes so far", written)
+		}
 	}
 
 	log.Printf("Successfully wrote %d bytes to %s", sizeBytes, filePath)
@@ -121,15 +126,28 @@ func (g *Generator) GenerateTextFile(filename string, sizeMB int) error {
 	}
 	defer file.Close()
 
+	writer := bufio.NewWriterSize(file, 4*1024*1024)
+	defer writer.Flush()
+
 	sizeBytes := int64(sizeMB) * 1024 * 1024
 	words := []string{"hello", "world", "test", "file", "generator", "api", "server", "go", "programming"}
 
+	var sb strings.Builder
+	sb.Grow(1024) // резервируем место для 1 КБ данных
+
 	written := int64(0)
 	for written < sizeBytes {
-		word := words[rand.Intn(len(words))]
-		line := fmt.Sprintf("%s %d\n", word, rand.Intn(1000))
+		sb.Reset()
 
-		n, err := file.WriteString(line)
+		// Строим строку без fmt.Sprintf
+		word := words[rand.Intn(len(words))]
+		sb.WriteString(word)
+		sb.WriteByte(' ')
+		sb.WriteString(fmt.Sprint(rand.Intn(1000)))
+		sb.WriteByte('\n')
+
+		line := sb.String()
+		n, err := writer.WriteString(line)
 		if err != nil {
 			return err
 		}
@@ -208,6 +226,45 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 			g.mu.Unlock()
 		}()
 
+		// Канал для задач
+		taskCh := make(chan int, g.maxWorkers)
+		// Группа ожидания
+		var wg sync.WaitGroup
+
+		// Запускаем горутины‑воркеры
+		for w := 0; w < g.maxWorkers; w++ {
+			wg.Add(1)
+			go func(workerID int) {
+				defer wg.Done()
+				for i := range taskCh {
+					select {
+					case <-cancelChan:
+						return
+					default:
+						filename := g.generateFilename(req.FileType)
+						var err error
+						switch req.FileType {
+						case "text":
+							err = g.GenerateTextFile(filename, req.SizeMB)
+						case "json":
+							err = g.GenerateJSONFile(filename, req.SizeMB)
+						default:
+							err = g.GenerateFile(filename, req.SizeMB)
+						}
+						if err != nil {
+							log.Printf("[ERROR] Worker %d failed to generate file %s: %v", workerID, filename, err)
+						} else {
+							g.mu.Lock()
+							task.Generated++
+							g.mu.Unlock()
+						}
+						log.Printf("[SUCCESS] Worker %d generated file %d/%d: %s", workerID, i+1, totalFiles, filename)
+					}
+				}
+			}(w)
+		}
+
+		// Отправляем задачи в канал
 		interval := time.Duration(60000/req.RatePerMinute) * time.Millisecond
 		for i := 0; i < totalFiles; i++ {
 			select {
@@ -215,35 +272,19 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 				g.mu.Lock()
 				task.Status = "cancelled"
 				g.mu.Unlock()
-				log.Printf("[INFO] Task %s cancelled at file %d/%d", taskID, i, totalFiles)
+				close(taskCh)
+				wg.Wait()
 				return
 			default:
-				// Генерация файла
-				filename := g.generateFilename(req.FileType)
-				var err error
-				switch req.FileType {
-				case "text":
-					err = g.GenerateTextFile(filename, req.SizeMB)
-				case "json":
-					err = g.GenerateJSONFile(filename, req.SizeMB)
-				default:
-					err = g.GenerateFile(filename, req.SizeMB)
-				}
-				if err != nil {
-					log.Printf("[ERROR] Failed to generate file %s: %v", filename, err)
-				} else {
-					g.mu.Lock()
-					task.Generated++
-					g.mu.Unlock()
-				}
-				log.Printf("[SUCCESS] Generated file %d/%d: %s", i+1, totalFiles, filename)
-
-				// Ждём перед следующей генерацией (если не последний файл)
+				taskCh <- i
 				if i < totalFiles-1 {
 					time.Sleep(interval)
 				}
 			}
 		}
+
+		close(taskCh)
+		wg.Wait() // Ждём завершения всех горутин
 
 		g.mu.Lock()
 		task.Status = "completed"
