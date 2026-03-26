@@ -2,6 +2,13 @@ package models
 
 import "time"
 
+var SupportedFileTypes = map[string]bool{
+	"binary": true,
+	"text":   true,
+	"json":   true,
+	"pdf":    true, // добавлена поддержка PDF
+}
+
 // GenerationTask представляет задачу пакетной генерации
 type GenerationTask struct {
 	ID            string    `json:"id"`
@@ -15,11 +22,11 @@ type GenerationTask struct {
 
 // BatchGenerateRequest параметры для пакетной генерации файлов
 type BatchGenerateRequest struct {
-	SizeMB        int    `json:"size_mb" example:"10"`
-	DurationHours int    `json:"duration_hours" example:"2"`
-	RatePerMinute int    `json:"rate_per_minute" example:"5"`
-	FileType      string `json:"file_type" example:"binary"`
-	Count         int    `json:"count,omitempty"`
+	SizeMB        int     `json:"size_mb" example:"10"`
+	DurationHours float64 `json:"duration_hours" example:"2.0"`
+	RatePerMinute int     `json:"rate_per_minute" example:"5"`
+	FileType      string  `json:"file_type" example:"binary"`
+	Count         int     `json:"count,omitempty"`
 }
 
 // BatchGenerateResponse ответ после пакетной генерации

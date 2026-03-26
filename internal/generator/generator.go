@@ -2,6 +2,7 @@ package generator
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"file-generator/internal/models"
 	"fmt"
@@ -14,6 +15,9 @@ import (
 	"sync/atomic"
 	_ "sync/atomic" // добавлен импорт
 	"time"
+
+	"github.com/jung-kurt/gofpdf"
+	_ "github.com/jung-kurt/gofpdf"
 )
 
 type Generator struct {
@@ -25,11 +29,25 @@ type Generator struct {
 	mu          sync.RWMutex
 }
 
+func (g *Generator) ensureOutputPath() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if _, err := os.Stat(g.outputPath); os.IsNotExist(err) {
+		if err := os.MkdirAll(g.outputPath, 0755); err != nil {
+			return fmt.Errorf("failed to create output directory: %v", err)
+		}
+	} else if err != nil {
+		return fmt.Errorf("error accessing output directory: %v", err)
+	}
+	return nil
+}
+
 func NewGenerator(outputPath string) *Generator {
 	return &Generator{
 		outputPath:  outputPath,
 		fileCounter: 0,
-		maxWorkers:  10,                                      // число горутин (вроде надо начать с 10)
+		maxWorkers:  100,                                     // число горутин (вроде надо начать с 10)
 		tasks:       make(map[string]*models.GenerationTask), // явно указываем пакет
 		cancelChans: make(map[string]chan struct{}),
 	}
@@ -197,11 +215,15 @@ func (g *Generator) GenerateJSONFile(filename string, sizeMB int) error {
 	return nil
 }
 
+type generatedFile struct {
+	path    string
+	content []byte
+}
+
 func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string, error) {
 	taskID := fmt.Sprintf("task_%d", time.Now().UnixNano())
 	cancelChan := make(chan struct{})
-
-	totalMinutes := req.DurationHours * 60
+	totalMinutes := int(req.DurationHours * 60)
 	totalFiles := req.RatePerMinute * totalMinutes
 
 	task := &models.GenerationTask{
@@ -211,7 +233,7 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 		Generated:     0,
 		Total:         totalFiles,
 		SizeMB:        req.SizeMB,
-		DurationHours: req.DurationHours,
+		DurationHours: int(req.DurationHours),
 	}
 
 	g.mu.Lock()
@@ -226,17 +248,30 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 			g.mu.Unlock()
 		}()
 
-		// Канал для задач
-		taskCh := make(chan int, g.maxWorkers)
-		// Группа ожидания
+		// Канал задач с увеличенным буфером
+		taskCh := make(chan int, g.maxWorkers*2)
+		resultCh := make(chan *generatedFile, g.maxWorkers) // Канал для асинхронной записи
 		var wg sync.WaitGroup
+		var generated int32
 
-		// Запускаем горутины‑воркеры
+		// Запускаем горутину‑писатель для асинхронной записи файлов
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for file := range resultCh {
+				err := os.WriteFile(file.path, file.content, 0644)
+				if err != nil {
+					log.Printf("[ERROR] Failed to write file %s: %v", file.path, err)
+				}
+			}
+		}()
+
+		// Запускаем воркеры
 		for w := 0; w < g.maxWorkers; w++ {
 			wg.Add(1)
 			go func(workerID int) {
 				defer wg.Done()
-				for i := range taskCh {
+				for range taskCh {
 					select {
 					case <-cancelChan:
 						return
@@ -248,24 +283,36 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 							err = g.GenerateTextFile(filename, req.SizeMB)
 						case "json":
 							err = g.GenerateJSONFile(filename, req.SizeMB)
+						case "pdf":
+							// Генерируем PDF в буфер
+							buf, err := g.GenerateLightPDFBuffer(filename, req.SizeMB)
+							if err == nil {
+								resultCh <- &generatedFile{
+									path:    filepath.Join(g.outputPath, filename),
+									content: buf.Bytes(),
+								}
+								atomic.AddInt32(&generated, 1)
+							} else {
+								log.Printf("[ERROR] PDF generation failed: %v", err)
+							}
+						case "binary":
+							fallthrough
 						default:
 							err = g.GenerateFile(filename, req.SizeMB)
 						}
-						if err != nil {
-							log.Printf("[ERROR] Worker %d failed to generate file %s: %v", workerID, filename, err)
-						} else {
-							g.mu.Lock()
-							task.Generated++
-							g.mu.Unlock()
+						if err == nil && req.FileType != "pdf" {
+							atomic.AddInt32(&generated, 1)
 						}
-						log.Printf("[SUCCESS] Worker %d generated file %d/%d: %s", workerID, i+1, totalFiles, filename)
 					}
 				}
 			}(w)
 		}
 
-		// Отправляем задачи в канал
+		// Тикер для контроля скорости генерации
 		interval := time.Duration(60000/req.RatePerMinute) * time.Millisecond
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+
 		for i := 0; i < totalFiles; i++ {
 			select {
 			case <-cancelChan:
@@ -273,26 +320,57 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 				task.Status = "cancelled"
 				g.mu.Unlock()
 				close(taskCh)
+				close(resultCh)
 				wg.Wait()
 				return
-			default:
+			case <-ticker.C:
 				taskCh <- i
-				if i < totalFiles-1 {
-					time.Sleep(interval)
+				if i%100 == 0 { // Логируем прогресс каждые 100 файлов
+					log.Printf("[PROGRESS] Task %s: %d/%d files scheduled", taskID, i, totalFiles)
 				}
 			}
 		}
 
 		close(taskCh)
-		wg.Wait() // Ждём завершения всех горутин
+		close(resultCh) // Закрываем канал результатов
+		wg.Wait()       // Ждём завершения всех горутин
 
 		g.mu.Lock()
+		task.Generated = int(generated)
 		task.Status = "completed"
 		g.mu.Unlock()
-		log.Printf("[SUCCESS] Task %s completed: %d/%d files generated", taskID, task.Generated, task.Total)
+
+		log.Printf("[SUCCESS] Task %s completed: %d/%d files generated", taskID, task.Generated, totalFiles)
 	}()
 
 	return taskID, nil
+}
+
+func (g *Generator) GenerateLightPDFBuffer(filename string, sizeMB int) (*bytes.Buffer, error) {
+	targetBytes := int64(sizeMB) * 1024 * 1024
+
+	buf := bytes.NewBuffer(nil)
+
+	// Базовый заголовок PDF
+	buf.WriteString("%PDF-1.4\n")
+	buf.WriteString("%����\n") // бинарные данные для совместимости
+
+	// Заполняем бинарным мусором до целевого размера
+	remaining := targetBytes - int64(buf.Len())
+	if remaining > 0 {
+		junk := make([]byte, remaining)
+		// Заполняем случайными данными для реалистичности размера
+		_, err := rand.Read(junk)
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate random data: %v", err)
+		}
+		buf.Write(junk)
+	}
+
+	// Добавляем минимальный трейлер PDF
+	buf.WriteString("\n%%EOF\n")
+
+	return buf, nil
 }
 
 // CancelGeneration отменяет задачу по ID
@@ -329,6 +407,8 @@ func (g *Generator) generateFilename(fileType string) string {
 		ext = "txt"
 	case "json":
 		ext = "json"
+	case "pdf":
+		ext = "pdf"
 	}
 
 	// Получаем наносекундную временную метку
@@ -339,4 +419,62 @@ func (g *Generator) generateFilename(fileType string) string {
 
 	// Форматируем имя: наносекунда + порядковый номер (6 цифр с ведущими нулями)
 	return fmt.Sprintf("file_%d_%06d.%s", timestamp, counter, ext)
+}
+
+func (g *Generator) GeneratePDFFile(filename string, sizeMB int, durationHours float64, ratePerMinute int) error {
+	filePath := filepath.Join(g.outputPath, filename)
+	targetBytes := int64(sizeMB) * 1024 * 1024
+
+	// Создаём директорию один раз при старте приложения (не для каждого файла)
+	if err := g.ensureOutputPath(); err != nil {
+		return err
+	}
+
+	pdf := gofpdf.New("P", "mm", "A4", "")
+	words := []string{"hello", "world", "test", "file", "generator", "api", "server", "go", "programming"}
+
+	pdf.SetFont("Helvetica", "", 10)
+	_, lineHeight := pdf.GetFontSize()
+	linesPerPage := 20
+
+	currentSize := int64(0)
+	pageCount := 0
+	buf := bytes.NewBuffer(nil) // Создаём буфер один раз
+
+	for currentSize < targetBytes {
+		if pageCount >= 1000 {
+			return fmt.Errorf("PDF generation exceeded maximum page limit")
+		}
+
+		pdf.AddPage()
+		pageCount++
+
+		// Заполняем страницу текстом
+		for i := 0; i < linesPerPage; i++ {
+			word := words[rand.Intn(len(words))]
+			num := rand.Intn(1000)
+			text := fmt.Sprintf("%s %d — Lorem ipsum dolor sit amet consectetur...", word, num)
+			pdf.CellFormat(180, lineHeight, text, "", 0, "L", false, 0, "")
+			pdf.Ln(lineHeight)
+		}
+
+		buf.Reset() // Очищаем буфер вместо создания нового
+		err := pdf.Output(buf)
+		if err != nil {
+			return fmt.Errorf("failed to generate PDF content: %v", err)
+		}
+		currentSize = int64(buf.Len())
+	}
+
+	err := os.WriteFile(filePath, buf.Bytes(), 0644)
+	if err != nil {
+		return fmt.Errorf("failed to write PDF file to disk: %v", err)
+	}
+
+	info, err := os.Stat(filePath)
+	if err == nil {
+		log.Printf("PDF file created: %s (size: %d bytes, target: %d bytes)",
+			filePath, info.Size(), targetBytes)
+	}
+	return nil
 }

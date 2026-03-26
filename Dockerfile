@@ -1,6 +1,6 @@
-FROM golang:1.25-alpine AS builder
+FROM golang:1.26-alpine AS builder
 
-# Устанавливаем зависимости, включая swag
+# Устанавливаем зависимости
 RUN apk add --no-cache git && \
     go install github.com/swaggo/swag/cmd/swag@latest
 

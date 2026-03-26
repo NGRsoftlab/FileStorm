@@ -17,17 +17,15 @@ package api
 // @schemes http
 
 import (
-	"bytes"
 	"encoding/json"
 	"file-generator/internal/config"
 	"file-generator/internal/generator"
 	"file-generator/internal/models"
 	"file-generator/internal/service"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
-	"strconv"
+	_ "strconv"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -58,56 +56,65 @@ func (h *Handler) GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sizeStr := r.URL.Query().Get("size")
-	log.Printf("[DEBUG] Size parameter: %s", sizeStr)
-
-	sizeMB, err := strconv.Atoi(sizeStr)
-	if err != nil {
-		log.Printf("[ERROR] Invalid size: %v", err)
-		http.Error(w, "Invalid size", http.StatusBadRequest)
+	// Десериализуем JSON‑запрос в структуру
+	var req models.BatchGenerateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("[ERROR] Failed to parse request body: %v", err)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
-	log.Printf("[DEBUG] Generating file with size: %d MB", sizeMB)
 
-	// Проверка диапазона размеров — используем configService
+	log.Printf("[DEBUG] Parsed request: size=%d MB, type=%s, duration=%.2f h, rate=%d/min",
+		req.SizeMB, req.FileType, req.DurationHours, req.RatePerMinute)
+
+	// Проверка диапазона размеров
 	minSize := h.configService.Cfg.Generator.MinSizeMB
 	maxSize := h.configService.Cfg.Generator.MaxSizeMB
 
-	if sizeMB < minSize || sizeMB > maxSize {
+	if req.SizeMB < minSize || req.SizeMB > maxSize {
 		log.Printf("[ERROR] Size %d MB out of range [%d-%d]",
-			sizeMB, minSize, maxSize)
+			req.SizeMB, minSize, maxSize)
 		http.Error(w, "Size out of range", http.StatusBadRequest)
 		return
 	}
 
-	// Получаем тип файла из запроса
-	fileType := r.URL.Query().Get("type")
-	log.Printf("[DEBUG] File type requested: %s", fileType)
+	log.Printf("[DEBUG] Generating file with size: %d MB", req.SizeMB)
 
 	var filename string
+	var err error
 
-	switch fileType {
+	switch req.FileType {
 	case "text":
 		filename = fmt.Sprintf("file_%d.txt", time.Now().UnixNano())
 		log.Printf("[DEBUG] Creating text file: %s", filename)
-		err = h.generator.GenerateTextFile(filename, sizeMB)
+		err = h.generator.GenerateTextFile(filename, req.SizeMB)
 	case "json":
 		filename = fmt.Sprintf("file_%d.json", time.Now().UnixNano())
 		log.Printf("[DEBUG] Creating JSON file: %s", filename)
-		err = h.generator.GenerateJSONFile(filename, sizeMB)
+		err = h.generator.GenerateJSONFile(filename, req.SizeMB)
+	case "pdf":
+		filename = fmt.Sprintf("file_%d.pdf", time.Now().UnixNano())
+		log.Printf("[DEBUG] Creating PDF file: %s", filename)
+		// Передаём все 4 параметра в GeneratePDFFile
+		err = h.generator.GeneratePDFFile(
+			filename,
+			req.SizeMB,
+			req.DurationHours,
+			req.RatePerMinute,
+		)
 	default:
 		filename = fmt.Sprintf("file_%d.bin", time.Now().UnixNano())
 		log.Printf("[DEBUG] Creating binary file: %s", filename)
-		err = h.generator.GenerateFile(filename, sizeMB) // бинарный по умолчанию
+		err = h.generator.GenerateFile(filename, req.SizeMB) // бинарный по умолчанию
 	}
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to generate %s file: %v", fileType, err)
+		log.Printf("[ERROR] Failed to generate %s file: %v", req.FileType, err)
 		http.Error(w, "Failed to generate file", http.StatusInternalServerError)
 		return
 	}
 
-	log.Printf("[SUCCESS] %s file generated: %s", fileType, filename)
+	log.Printf("[SUCCESS] %s file generated: %s", req.FileType, filename)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"filename": filename})
 }
@@ -138,6 +145,11 @@ func (h *Handler) ListFilesHandler(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) DeleteFileHandler(w http.ResponseWriter, r *http.Request) {
 	filename := r.URL.Path[len("/api/v1/files/"):]
+	if filename == "" {
+		http.Error(w, "Filename cannot be empty", http.StatusBadRequest)
+		return
+	}
+
 	err := h.generator.DeleteFile(filename)
 	if err != nil {
 		log.Printf("[ERROR] Failed to delete file %s: %v", filename, err)
@@ -159,23 +171,28 @@ func (h *Handler) DeleteFileHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 500 {string} string "Внутренняя ошибка сервера"
 // @Router /api/v1/batch-generate [post]
 func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
-	var req models.BatchGenerateRequest
-	body, _ := io.ReadAll(r.Body)
-	log.Printf("[DEBUG] Raw request body: %s", string(body))
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 
-	err := json.NewDecoder(bytes.NewReader(body)).Decode(&req)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	var req models.BatchGenerateRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		log.Printf("[ERROR] Failed to parse request JSON: %v", err)
 		http.Error(w, "Invalid request format", http.StatusBadRequest)
 		return
 	}
-	// Валидация параметров — используем configService
+
 	minSize := h.configService.Cfg.Generator.MinSizeMB
 	maxSize := h.configService.Cfg.Generator.MaxSizeMB
 
 	if req.SizeMB < minSize || req.SizeMB > maxSize {
-		http.Error(w, fmt.Sprintf("Size must be between %d and %d MB",
-			minSize, maxSize), http.StatusBadRequest)
+		http.Error(w, fmt.Sprintf("Size must be between %d and %d MB", minSize, maxSize), http.StatusBadRequest)
 		return
 	}
 	if req.DurationHours <= 0 {
@@ -187,10 +204,16 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[INFO] Starting batch generation: %d MB each, over %d hours at %d/min",
-		req.SizeMB, req.DurationHours, req.RatePerMinute)
+	validFileTypes := map[string]bool{"text": true, "json": true, "pdf": true, "binary": true}
+	if !validFileTypes[req.FileType] {
+		http.Error(w, "Unsupported file type. Supported: text, json, pdf, binary", http.StatusBadRequest)
+		return
+	}
 
-	taskID, err := h.generator.GenerateBatchFiles(req) // теперь получаем ID задачи
+	log.Printf("[INFO] Starting batch generation: %d MB each, type: %s, over %.2f hours at %d/min",
+		req.SizeMB, req.FileType, req.DurationHours, req.RatePerMinute)
+
+	taskID, err := h.generator.GenerateBatchFiles(req)
 	if err != nil {
 		log.Printf("[ERROR] Batch generation failed: %v", err)
 		http.Error(w, "Batch generation failed", http.StatusInternalServerError)
@@ -201,7 +224,7 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(models.BatchGenerateResponse{
 		Message: "Batch generation started",
 		TaskID:  taskID,
-		Count:   req.RatePerMinute * req.DurationHours * 60, // рассчитываем общее количество
+		Count:   req.RatePerMinute * int(req.DurationHours*60),
 	})
 }
 
