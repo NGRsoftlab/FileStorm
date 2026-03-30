@@ -4,35 +4,10 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1b24dcec-18b4-4aab-815f-c294f12491cc" name="Changes" comment="initial commit">
-      <change afterPath="$PROJECT_DIR$/../file-generator/.dockerignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/.gitignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/.name" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/file-generator.iml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/go.imports.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/.idea/modules.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/Dockerfile" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/cmd/generator/main.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/configs/config.yaml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/docs/docs.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/docs/swagger.json" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/docs/swagger.yaml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/file-generator.tar" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/generated_files/file_1772624706313661000.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/generated_files/file_1772624736464620000.txt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/go.mod" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/go.sum" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/internal/api/handler.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/internal/config/config.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/internal/generator/formats.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/internal/generator/generator.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/internal/models/file_config.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/internal/models/models.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/internal/service/file_service.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/pkg/utils/utils.go" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/scripts/deploy.sh" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/scripts/test-api.sh" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../file-generator/test_server.go" afterDir="false" />
+    <list default="true" id="1b24dcec-18b4-4aab-815f-c294f12491cc" name="Changes" comment="added multithreading and a maximum file size of 10 GB">
+      <change beforePath="$PROJECT_DIR$/../file-generator/generated_files/file_1772624706313661000.txt" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../file-generator/generated_files/file_1772624736464620000.txt" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -46,9 +21,11 @@
       </list>
     </option>
   </component>
-  <component name="GOROOT" url="file:///usr/local/go" />
+  <component name="GOROOT" url="file://$USER_HOME$/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.1.darwin-arm64" />
   <component name="Git.Settings">
+    <option name="RECENT_COMMON_BRANCH" value="pdfv2" />
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/../file-generator" />
+    <option name="ROOT_SYNC" value="SYNC" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 7
@@ -73,6 +50,7 @@
     "SHELLCHECK.PATH": "/Users/denisisangulov/Library/Application Support/JetBrains/GoLand2025.3/plugins/Shell Script/shellcheck",
     "git-widget-placeholder": "main",
     "last_opened_file_path": "/Users/denisisangulov",
+    "nodejs_package_manager_path": "npm",
     "onboarding.tips.debug.path": "/Users/denisisangulov/Desktop/NGR/mp_fileGen/main.go"
   }
 }]]></component>
@@ -123,6 +101,21 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="initial commit" />
-    <option name="LAST_COMMIT_MESSAGE" value="initial commit" />
+    <MESSAGE value="added multithreading and a maximum file size of 10 GB" />
+    <option name="LAST_COMMIT_MESSAGE" value="added multithreading and a maximum file size of 10 GB" />
+  </component>
+  <component name="VgoModernizerVersionTracker">
+    <upgrades>
+      <map>
+        <entry key="$PROJECT_DIR$/../file-generator/go.mod">
+          <value>
+            <VersionUpgradeInfo>
+              <version>1.26.1</version>
+              <timestamp>1774507441830</timestamp>
+            </VersionUpgradeInfo>
+          </value>
+        </entry>
+      </map>
+    </upgrades>
   </component>
 </project>
