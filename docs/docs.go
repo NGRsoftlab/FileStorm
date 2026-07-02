@@ -35,7 +35,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.BatchGenerateRequest"
+                            "$ref": "#/definitions/file-generator_internal_models.BatchGenerateRequest"
                         }
                     }
                 ],
@@ -43,7 +43,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Успешный запуск генерации",
                         "schema": {
-                            "$ref": "#/definitions/models.BatchGenerateResponse"
+                            "$ref": "#/definitions/file-generator_internal_models.BatchGenerateResponse"
                         }
                     },
                     "400": {
@@ -122,7 +122,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Статус задачи",
                         "schema": {
-                            "$ref": "#/definitions/models.GenerationTask"
+                            "$ref": "#/definitions/file-generator_internal_models.GenerationTask"
                         }
                     },
                     "404": {
@@ -148,7 +148,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Текущий путь",
                         "schema": {
-                            "$ref": "#/definitions/models.FileConfig"
+                            "$ref": "#/definitions/file-generator_internal_models.FileConfig"
                         }
                     },
                     "500": {
@@ -178,7 +178,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.SetOutputPathRequest"
+                            "$ref": "#/definitions/file-generator_internal_models.SetOutputPathRequest"
                         }
                     }
                 ],
@@ -186,7 +186,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Обновлённый путь",
                         "schema": {
-                            "$ref": "#/definitions/models.FileConfig"
+                            "$ref": "#/definitions/file-generator_internal_models.FileConfig"
                         }
                     },
                     "400": {
@@ -226,15 +226,19 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "models.BatchGenerateRequest": {
+        "file-generator_internal_models.BatchGenerateRequest": {
             "type": "object",
             "properties": {
                 "count": {
                     "type": "integer"
                 },
                 "duration_hours": {
-                    "type": "integer",
+                    "type": "number",
                     "example": 2
+                },
+                "duration_minutes": {
+                    "type": "integer",
+                    "example": 30
                 },
                 "file_type": {
                     "type": "string",
@@ -250,7 +254,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.BatchGenerateResponse": {
+        "file-generator_internal_models.BatchGenerateResponse": {
             "type": "object",
             "properties": {
                 "count": {
@@ -270,7 +274,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.FileConfig": {
+        "file-generator_internal_models.FileConfig": {
             "type": "object",
             "properties": {
                 "output_path": {
@@ -278,10 +282,10 @@ const docTemplate = `{
                 }
             }
         },
-        "models.GenerationTask": {
+        "file-generator_internal_models.GenerationTask": {
             "type": "object",
             "properties": {
-                "duration_hours": {
+                "duration_minutes": {
                     "type": "integer"
                 },
                 "generated_files": {
@@ -305,7 +309,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.SetOutputPathRequest": {
+        "file-generator_internal_models.SetOutputPathRequest": {
             "type": "object",
             "required": [
                 "path"

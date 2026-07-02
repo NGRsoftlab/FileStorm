@@ -2,12 +2,9 @@ package config
 
 import (
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
-	_ "path/filepath"
 	"sync"
-	_ "sync"
 
 	"gopkg.in/yaml.v2"
 )
@@ -20,7 +17,7 @@ type Config struct {
 		MinSizeMB               int    `yaml:"min_size_mb"`
 		MaxSizeMB               int    `yaml:"max_size_mb"`
 		OutputPath              string `yaml:"output_path"`
-		CreationDurationHours   int    `yaml:"creation_duration_hours"`    // длительность генерации в часах
+		CreationDurationMinutes int    `yaml:"creation_duration_minutes"`
 		GenerationRatePerMinute int    `yaml:"generation_rate_per_minute"` // частота в минуту
 	} `yaml:"generator"`
 }
@@ -68,9 +65,11 @@ func (cs *ConfigService) GetOutputPath() string {
 
 	path := cs.runtimeCfg.OutputPath
 
-	// Если путь относительный, делаем его абсолютным
 	if !filepath.IsAbs(path) {
-		path = filepath.Join("/", path)
+		absolutePath, err := filepath.Abs(path)
+		if err == nil {
+			path = absolutePath
+		}
 	}
 
 	return path
@@ -98,7 +97,7 @@ func LoadConfig(path string) (*ConfigService, error) {
 		return nil, fmt.Errorf("config file does not exist: %s", path)
 	}
 
-	data, err := ioutil.ReadFile(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}

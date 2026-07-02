@@ -4,6 +4,6 @@ server:
 generator:
   min_size_mb: 1
   max_size_mb: 10240
-  creation_duration_hours: 24
+  creation_duration_minutes: 60
   generation_rate_per_minute: 10
-  output_path: "/generated_files"
+  output_path: "/app/multicheck/storage/input"

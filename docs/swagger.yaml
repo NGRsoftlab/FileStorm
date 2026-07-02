@@ -1,10 +1,13 @@
 definitions:
-  models.BatchGenerateRequest:
+  file-generator_internal_models.BatchGenerateRequest:
     properties:
       count:
         type: integer
       duration_hours:
         example: 2
+        type: number
+      duration_minutes:
+        example: 30
         type: integer
       file_type:
         example: binary
@@ -16,7 +19,7 @@ definitions:
         example: 10
         type: integer
     type: object
-  models.BatchGenerateResponse:
+  file-generator_internal_models.BatchGenerateResponse:
     properties:
       count:
         type: integer
@@ -29,14 +32,14 @@ definitions:
       task_id:
         type: string
     type: object
-  models.FileConfig:
+  file-generator_internal_models.FileConfig:
     properties:
       output_path:
         type: string
     type: object
-  models.GenerationTask:
+  file-generator_internal_models.GenerationTask:
     properties:
-      duration_hours:
+      duration_minutes:
         type: integer
       generated_files:
         type: integer
@@ -52,7 +55,7 @@ definitions:
       total_files:
         type: integer
     type: object
-  models.SetOutputPathRequest:
+  file-generator_internal_models.SetOutputPathRequest:
     properties:
       path:
         type: string
@@ -73,14 +76,14 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/models.BatchGenerateRequest'
+          $ref: '#/definitions/file-generator_internal_models.BatchGenerateRequest'
       produces:
       - application/json
       responses:
         "200":
           description: Успешный запуск генерации
           schema:
-            $ref: '#/definitions/models.BatchGenerateResponse'
+            $ref: '#/definitions/file-generator_internal_models.BatchGenerateResponse'
         "400":
           description: Ошибка валидации параметров
           schema:
@@ -132,7 +135,7 @@ paths:
         "200":
           description: Статус задачи
           schema:
-            $ref: '#/definitions/models.GenerationTask'
+            $ref: '#/definitions/file-generator_internal_models.GenerationTask'
         "404":
           description: Задача не найдена
           schema:
@@ -149,7 +152,7 @@ paths:
         "200":
           description: Текущий путь
           schema:
-            $ref: '#/definitions/models.FileConfig'
+            $ref: '#/definitions/file-generator_internal_models.FileConfig'
         "500":
           description: Ошибка сервера
           schema:
@@ -168,14 +171,14 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/models.SetOutputPathRequest'
+          $ref: '#/definitions/file-generator_internal_models.SetOutputPathRequest'
       produces:
       - application/json
       responses:
         "200":
           description: Обновлённый путь
           schema:
-            $ref: '#/definitions/models.FileConfig'
+            $ref: '#/definitions/file-generator_internal_models.FileConfig'
         "400":
           description: Некорректный запрос
           schema:

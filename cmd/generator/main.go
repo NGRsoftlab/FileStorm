@@ -8,12 +8,9 @@ import (
 
 	_ "file-generator/docs"
 
-	_ "github.com/swaggo/http-swagger"
 	httpSwagger "github.com/swaggo/http-swagger"
-	_ "github.com/swaggo/swag"
 
 	"github.com/gorilla/mux"
-	_ "github.com/gorilla/mux"
 )
 
 func main() {
@@ -38,9 +35,11 @@ func main() {
 
 	// Основные эндпоинты
 	r.HandleFunc("/api/v1/status", handler.StatusHandler).Methods("GET")
-	r.HandleFunc("/api/v1/batch-generate", handler.BatchGenerateHandler).Methods("POST")
+	r.HandleFunc("/api/v1/batch-generate", handler.BatchGenerateHandler).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/batch-generate/{task_id}/cancel", handler.CancelGenerationHandler).Methods("POST")
 	r.HandleFunc("/api/v1/batch-generate/{task_id}/status", handler.GetGenerationStatusHandler).Methods("GET")
+	r.HandleFunc("/api/v1/files", handler.ListFilesHandler).Methods("GET")
+	r.HandleFunc("/api/v1/files/{filename}", handler.DeleteFileHandler).Methods("DELETE")
 
 	// Эндпоинты для управления путями папок для загрузки файлов
 	r.HandleFunc("/api/v1/file-config/output-path", handler.GetOutputPathHandler).Methods("GET")
@@ -48,6 +47,7 @@ func main() {
 
 	// Swagger UI
 	r.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
+	r.PathPrefix("/").Handler(http.FileServer(http.Dir("web")))
 
 	log.Printf("Starting server on port %s...", serverPort)
 

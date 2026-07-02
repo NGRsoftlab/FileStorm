@@ -6,5 +6,4 @@ Dockerfile
 *.log
 .env
 .DS_Store
-docs/
 generated_files/

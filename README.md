@@ -1,0 +1,106 @@
+# File Generator
+
+Веб-приложение и HTTP API для генерации файлов заданного типа, размера и скорости. Поддерживаются `binary`, `text`, `json` и `pdf`.
+
+## Требования
+
+- Go 1.26+
+- Docker, если нужен запуск в контейнере
+
+## Установка
+
+```bash
+git clone <repo-url>
+cd mp_fileGen
+go mod download
+```
+
+## Настройка
+
+Основной конфиг находится в `configs/config.yaml`.
+
+```yaml
+server:
+  port: "8080"
+
+generator:
+  min_size_mb: 1
+  max_size_mb: 10240
+  creation_duration_minutes: 60
+  generation_rate_per_minute: 10
+  output_path: "/app/multicheck/storage/input"
+```
+
+`output_path` можно менять без перезапуска через UI или API.
+
+## Запуск
+
+```bash
+go run ./cmd/generator
+```
+
+После запуска откройте:
+
+- UI: `http://localhost:8080/`
+- Swagger: `http://localhost:8080/swagger/index.html`
+- Status: `http://localhost:8080/api/v1/status`
+
+## Docker
+
+```bash
+docker build -t file-generator .
+sudo mkdir -p /app/multicheck/storage/input
+
+docker run --rm \
+  -p 8080:8080 \
+  -v /app/multicheck/storage/input:/app/multicheck/storage/input \
+  file-generator
+```
+
+## Пример API
+
+Запуск генерации на 15 минут:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "file_type": "json",
+    "size_mb": 5,
+    "duration_minutes": 15,
+    "rate_per_minute": 4
+  }'
+```
+
+Проверка статуса:
+
+```bash
+curl http://localhost:8080/api/v1/batch-generate/<task_id>/status
+```
+
+Отмена задачи:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-generate/<task_id>/cancel
+```
+
+Список файлов:
+
+```bash
+curl http://localhost:8080/api/v1/files
+```
+
+Изменение папки вывода:
+
+```bash
+curl -X PUT http://localhost:8080/api/v1/file-config/output-path \
+  -H "Content-Type: application/json" \
+  -d '{"path":"/app/multicheck/storage/input"}'
+```
+
+## Проверка
+
+```bash
+go test ./...
+go build ./cmd/generator
+```
