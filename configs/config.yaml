@@ -1,0 +1,9 @@
+server:
+  port: "8080"
+
+generator:
+  min_size_mb: 1
+  max_size_mb: 10240
+  creation_duration_minutes: 60
+  generation_rate_per_minute: 10
+  output_path: "/app/multicheck/storage/input"

@@ -1,0 +1,206 @@
+definitions:
+  file-generator_internal_models.BatchGenerateRequest:
+    properties:
+      count:
+        type: integer
+      duration_hours:
+        example: 2
+        type: number
+      duration_minutes:
+        example: 30
+        type: integer
+      file_type:
+        example: binary
+        type: string
+      rate_per_minute:
+        example: 5
+        type: integer
+      size_mb:
+        example: 10
+        type: integer
+    type: object
+  file-generator_internal_models.BatchGenerateResponse:
+    properties:
+      count:
+        type: integer
+      filenames:
+        items:
+          type: string
+        type: array
+      message:
+        type: string
+      task_id:
+        type: string
+    type: object
+  file-generator_internal_models.FileConfig:
+    properties:
+      output_path:
+        type: string
+    type: object
+  file-generator_internal_models.GenerationTask:
+    properties:
+      duration_minutes:
+        type: integer
+      generated_files:
+        type: integer
+      id:
+        type: string
+      size_mb:
+        type: integer
+      start_time:
+        type: string
+      status:
+        description: '"running", "completed", "cancelled"'
+        type: string
+      total_files:
+        type: integer
+    type: object
+  file-generator_internal_models.SetOutputPathRequest:
+    properties:
+      path:
+        type: string
+    required:
+    - path
+    type: object
+info:
+  contact: {}
+paths:
+  /api/v1/batch-generate:
+    post:
+      consumes:
+      - application/json
+      description: Инициирует процесс генерации файлов с заданными параметрами
+      parameters:
+      - description: Параметры генерации
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/file-generator_internal_models.BatchGenerateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Успешный запуск генерации
+          schema:
+            $ref: '#/definitions/file-generator_internal_models.BatchGenerateResponse'
+        "400":
+          description: Ошибка валидации параметров
+          schema:
+            type: string
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            type: string
+      summary: Запуск пакетной генерации файлов
+      tags:
+      - Generation
+  /api/v1/batch-generate/{task_id}/cancel:
+    post:
+      description: Прерывает выполнение пакетной генерации по ID задачи
+      parameters:
+      - description: ID задачи генерации
+        in: path
+        name: task_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Задача отменена
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Задача не найдена
+          schema:
+            type: string
+      summary: Отмена генерации
+      tags:
+      - Generation
+  /api/v1/batch-generate/{task_id}/status:
+    get:
+      description: Возвращает текущий статус пакетной генерации
+      parameters:
+      - description: ID задачи генерации
+        in: path
+        name: task_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Статус задачи
+          schema:
+            $ref: '#/definitions/file-generator_internal_models.GenerationTask'
+        "404":
+          description: Задача не найдена
+          schema:
+            type: string
+      summary: Статус генерации
+      tags:
+      - Generation
+  /api/v1/file-config/output-path:
+    get:
+      description: Возвращает текущий путь, куда сохраняются сгенерированные файлы
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Текущий путь
+          schema:
+            $ref: '#/definitions/file-generator_internal_models.FileConfig'
+        "500":
+          description: Ошибка сервера
+          schema:
+            type: string
+      summary: Получить текущий путь для генерации файлов
+      tags:
+      - File Management
+    put:
+      consumes:
+      - application/json
+      description: Устанавливает новый путь для сохранения файлов и создаёт директорию,
+        если её нет
+      parameters:
+      - description: Новый путь
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/file-generator_internal_models.SetOutputPathRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Обновлённый путь
+          schema:
+            $ref: '#/definitions/file-generator_internal_models.FileConfig'
+        "400":
+          description: Некорректный запрос
+          schema:
+            type: string
+        "500":
+          description: Ошибка создания директории
+          schema:
+            type: string
+      summary: Установить новый путь для генерации файлов
+      tags:
+      - File Management
+  /api/v1/status:
+    get:
+      description: Возвращает статус работы сервера
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: Server is running
+          schema:
+            type: string
+      summary: Проверка статуса сервера
+      tags:
+      - System
+swagger: "2.0"

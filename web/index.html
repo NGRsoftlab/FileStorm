@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>File Generator</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <p class="eyebrow">File Generator</p>
+      <h1>Генерация файлов</h1>
+    </div>
+    <div class="status-pill" id="serverStatus">Проверка...</div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="section-title">
+        <h2>Новая задача</h2>
+        <span id="estimatedCount">0 файлов</span>
+      </div>
+
+      <form id="generationForm" class="form-grid">
+        <label>
+          Тип файла
+          <select name="file_type">
+            <option value="binary">Binary</option>
+            <option value="text">Text</option>
+            <option value="json">JSON</option>
+            <option value="pdf">PDF</option>
+          </select>
+        </label>
+
+        <label>
+          Размер, MB
+          <input name="size_mb" type="number" min="1" step="1" value="10" required>
+        </label>
+
+        <label>
+          Длительность, мин
+          <input name="duration_minutes" type="number" min="1" step="1" value="10" required>
+        </label>
+
+        <label>
+          Файлов в минуту
+          <input name="rate_per_minute" type="number" min="1" step="1" value="5" required>
+        </label>
+
+        <button type="submit" class="primary-button">Запустить</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <h2>Папка вывода</h2>
+      </div>
+
+      <form id="pathForm" class="path-row">
+        <input name="path" id="outputPath" type="text" value="/app/multicheck/storage/input" required>
+        <button type="submit">Сохранить</button>
+      </form>
+    </section>
+
+    <section class="panel wide">
+      <div class="section-title">
+        <h2>Задачи</h2>
+        <button id="refreshTasks" type="button">Обновить</button>
+      </div>
+      <div id="tasks" class="task-list empty">Нет активных задач</div>
+    </section>
+
+    <section class="panel wide">
+      <div class="section-title">
+        <h2>Файлы</h2>
+        <button id="refreshFiles" type="button">Обновить</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Имя</th>
+              <th>Размер</th>
+              <th>Создан</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="filesBody">
+            <tr><td colspan="4">Файлы не загружены</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>
