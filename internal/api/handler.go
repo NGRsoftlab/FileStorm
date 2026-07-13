@@ -117,8 +117,15 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 	minSize := h.configService.Cfg.Generator.MinSizeMB
 	maxSize := h.configService.Cfg.Generator.MaxSizeMB
 
-	if req.SizeMB < minSize || req.SizeMB > maxSize {
-		http.Error(w, fmt.Sprintf("Size must be between %d and %d MB", minSize, maxSize), http.StatusBadRequest)
+	mode := req.EffectiveMode()
+	if !models.SupportedModes[mode] {
+		http.Error(w, "Unsupported mode. Supported: uniform, bursty", http.StatusBadRequest)
+		return
+	}
+
+	requestMinSize, requestMaxSize := req.EffectiveSizeRange()
+	if requestMinSize < minSize || requestMaxSize > maxSize || requestMinSize > requestMaxSize {
+		http.Error(w, fmt.Sprintf("Size must be between %g and %g MB, and min_size_mb must be <= max_size_mb", minSize, maxSize), http.StatusBadRequest)
 		return
 	}
 	durationMinutes := req.EffectiveDurationMinutes()
@@ -127,8 +134,36 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !models.SupportedFileTypes[req.FileType] {
-		http.Error(w, "Unsupported file type. Supported: text, json, pdf, binary", http.StatusBadRequest)
+	fileTypes := req.EffectiveFileTypes()
+	if len(fileTypes) == 0 {
+		http.Error(w, "At least one file type is required", http.StatusBadRequest)
+		return
+	}
+
+	for _, fileType := range fileTypes {
+		if !models.SupportedFileTypes[fileType] {
+			http.Error(w, "Unsupported file type. Supported: text, json, pdf, binary, zip, zip_password", http.StatusBadRequest)
+			return
+		}
+	}
+
+	if requestContainsArchive(fileTypes) {
+		if req.ArchiveDepth == 0 {
+			req.ArchiveDepth = 1
+		}
+		if req.ArchiveDepth < 1 || req.ArchiveDepth > 5 {
+			http.Error(w, "Archive depth must be between 1 and 5", http.StatusBadRequest)
+			return
+		}
+	}
+
+	if requestContainsPasswordArchive(fileTypes) && req.ArchivePassword == "" {
+		http.Error(w, "Archive password is required for password-protected ZIP files", http.StatusBadRequest)
+		return
+	}
+
+	if mode == models.ModeUniform && len(fileTypes) > 1 {
+		http.Error(w, "Uniform mode supports one file type. Use bursty mode for multiple file types", http.StatusBadRequest)
 		return
 	}
 
@@ -138,8 +173,8 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[INFO] Starting batch generation: %d MB each, type: %s, over %d minutes at %d/min",
-		req.SizeMB, req.FileType, durationMinutes, req.RatePerMinute)
+	log.Printf("[INFO] Starting %s generation: %g-%g MB, types: %v, over %d minutes at %d/min",
+		mode, requestMinSize, requestMaxSize, fileTypes, durationMinutes, req.RatePerMinute)
 
 	taskID, err := h.generator.GenerateBatchFiles(req)
 	if err != nil {
@@ -154,6 +189,24 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 		TaskID:  taskID,
 		Count:   totalFiles,
 	})
+}
+
+func requestContainsArchive(fileTypes []string) bool {
+	for _, fileType := range fileTypes {
+		if fileType == "zip" || fileType == "zip_password" {
+			return true
+		}
+	}
+	return false
+}
+
+func requestContainsPasswordArchive(fileTypes []string) bool {
+	for _, fileType := range fileTypes {
+		if fileType == "zip_password" {
+			return true
+		}
+	}
+	return false
 }
 
 // CancelGenerationHandler CancelGeneration godoc

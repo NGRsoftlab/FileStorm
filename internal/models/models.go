@@ -3,10 +3,56 @@ package models
 import "time"
 
 var SupportedFileTypes = map[string]bool{
-	"binary": true,
-	"text":   true,
-	"json":   true,
-	"pdf":    true,
+	"binary":       true,
+	"text":         true,
+	"json":         true,
+	"pdf":          true,
+	"zip":          true,
+	"zip_password": true,
+}
+
+const (
+	ModeUniform = "uniform"
+	ModeBursty  = "bursty"
+)
+
+var SupportedModes = map[string]bool{
+	ModeUniform: true,
+	ModeBursty:  true,
+}
+
+func (r BatchGenerateRequest) EffectiveMode() string {
+	if r.Mode == "" {
+		return ModeUniform
+	}
+	return r.Mode
+}
+
+func (r BatchGenerateRequest) EffectiveFileTypes() []string {
+	if len(r.FileTypes) > 0 {
+		return r.FileTypes
+	}
+	if r.FileType != "" {
+		return []string{r.FileType}
+	}
+	return nil
+}
+
+func (r BatchGenerateRequest) EffectiveSizeRange() (float64, float64) {
+	if r.EffectiveMode() == ModeBursty {
+		minSize := r.MinSizeMB
+		maxSize := r.MaxSizeMB
+
+		if minSize == 0 {
+			minSize = r.SizeMB
+		}
+		if maxSize == 0 {
+			maxSize = r.SizeMB
+		}
+		return minSize, maxSize
+	}
+
+	return r.SizeMB, r.SizeMB
 }
 
 func (r BatchGenerateRequest) EffectiveDurationMinutes() int {
@@ -33,18 +79,29 @@ type GenerationTask struct {
 	Status          string    `json:"status"` // "running", "completed", "cancelled"
 	Generated       int       `json:"generated_files"`
 	Total           int       `json:"total_files"`
-	SizeMB          int       `json:"size_mb"`
+	SizeMB          float64   `json:"size_mb"`
+	MinSizeMB       float64   `json:"min_size_mb,omitempty"`
+	MaxSizeMB       float64   `json:"max_size_mb,omitempty"`
 	DurationMinutes int       `json:"duration_minutes"`
+	Mode            string    `json:"mode"`
+	FileTypes       []string  `json:"file_types,omitempty"`
+	ArchiveDepth    int       `json:"archive_depth,omitempty"`
 }
 
 // BatchGenerateRequest параметры для пакетной генерации файлов
 type BatchGenerateRequest struct {
-	SizeMB          int     `json:"size_mb" example:"10"`
-	DurationMinutes int     `json:"duration_minutes" example:"30"`
-	DurationHours   float64 `json:"duration_hours,omitempty" example:"2.0"`
-	RatePerMinute   int     `json:"rate_per_minute" example:"5"`
-	FileType        string  `json:"file_type" example:"binary"`
-	Count           int     `json:"count,omitempty"`
+	SizeMB          float64  `json:"size_mb" example:"10"`
+	MinSizeMB       float64  `json:"min_size_mb,omitempty" example:"0.1"`
+	MaxSizeMB       float64  `json:"max_size_mb,omitempty" example:"100"`
+	DurationMinutes int      `json:"duration_minutes" example:"30"`
+	DurationHours   float64  `json:"duration_hours,omitempty" example:"2.0"`
+	RatePerMinute   int      `json:"rate_per_minute" example:"5"`
+	FileType        string   `json:"file_type" example:"binary"`
+	FileTypes       []string `json:"file_types,omitempty" example:"binary,json"`
+	Mode            string   `json:"mode,omitempty" example:"uniform"`
+	ArchiveDepth    int      `json:"archive_depth,omitempty" example:"1"`
+	ArchivePassword string   `json:"archive_password,omitempty" example:"password"`
+	Count           int      `json:"count,omitempty"`
 }
 
 // BatchGenerateResponse ответ после пакетной генерации

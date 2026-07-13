@@ -229,6 +229,14 @@ const docTemplate = `{
         "file-generator_internal_models.BatchGenerateRequest": {
             "type": "object",
             "properties": {
+                "archive_depth": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "archive_password": {
+                    "type": "string",
+                    "example": "password"
+                },
                 "count": {
                     "type": "integer"
                 },
@@ -244,12 +252,34 @@ const docTemplate = `{
                     "type": "string",
                     "example": "binary"
                 },
+                "file_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "binary",
+                        "json"
+                    ]
+                },
+                "max_size_mb": {
+                    "type": "number",
+                    "example": 100
+                },
+                "min_size_mb": {
+                    "type": "number",
+                    "example": 0.1
+                },
+                "mode": {
+                    "type": "string",
+                    "example": "uniform"
+                },
                 "rate_per_minute": {
                     "type": "integer",
                     "example": 5
                 },
                 "size_mb": {
-                    "type": "integer",
+                    "type": "number",
                     "example": 10
                 }
             }
@@ -285,8 +315,17 @@ const docTemplate = `{
         "file-generator_internal_models.GenerationTask": {
             "type": "object",
             "properties": {
+                "archive_depth": {
+                    "type": "integer"
+                },
                 "duration_minutes": {
                     "type": "integer"
+                },
+                "file_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "generated_files": {
                     "type": "integer"
@@ -294,8 +333,17 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "max_size_mb": {
+                    "type": "number"
+                },
+                "min_size_mb": {
+                    "type": "number"
+                },
+                "mode": {
+                    "type": "string"
+                },
                 "size_mb": {
-                    "type": "integer"
+                    "type": "number"
                 },
                 "start_time": {
                     "type": "string"

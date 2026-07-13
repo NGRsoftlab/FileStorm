@@ -9,6 +9,11 @@ const filesBody = document.querySelector("#filesBody");
 const estimatedCount = document.querySelector("#estimatedCount");
 const serverStatus = document.querySelector("#serverStatus");
 const toast = document.querySelector("#toast");
+const modePanels = document.querySelectorAll("[data-mode-panel]");
+const generationSummary = document.querySelector("#generationSummary");
+const modeTabs = document.querySelectorAll(".mode-tab");
+const archiveSettings = document.querySelector("#archiveSettings");
+const archivePasswordRow = document.querySelector("#archivePasswordRow");
 
 function showToast(message) {
   toast.textContent = message;
@@ -49,18 +54,117 @@ async function request(path, options = {}) {
 
 function formPayload() {
   const formData = new FormData(generationForm);
-  return {
-    file_type: formData.get("file_type"),
-    size_mb: Number(formData.get("size_mb")),
+  const mode = formData.get("mode") || "uniform";
+  const payload = {
+    mode,
     duration_minutes: Number(formData.get("duration_minutes")),
     rate_per_minute: Number(formData.get("rate_per_minute")),
   };
+
+  if (mode === "bursty") {
+    payload.file_types = formData.getAll("file_types");
+    payload.min_size_mb = Number(formData.get("min_size_mb"));
+    payload.max_size_mb = Number(formData.get("max_size_mb"));
+    payload.size_mb = payload.max_size_mb;
+    appendArchiveOptions(payload, formData);
+    return payload;
+  }
+
+  payload.file_type = formData.get("file_type");
+  payload.size_mb = Number(formData.get("size_mb"));
+  appendArchiveOptions(payload, formData);
+  return payload;
+}
+
+function appendArchiveOptions(payload, formData) {
+  if (!payloadHasArchive(payload)) {
+    return;
+  }
+
+  payload.archive_depth = Number(formData.get("archive_depth"));
+  if (payloadHasPasswordArchive(payload)) {
+    payload.archive_password = String(formData.get("archive_password") || "");
+  }
+}
+
+function currentMode() {
+  return new FormData(generationForm).get("mode") || "uniform";
+}
+
+function updateModePanels() {
+  const mode = currentMode();
+  generationForm.classList.toggle("mode-uniform", mode === "uniform");
+  generationForm.classList.toggle("mode-bursty", mode === "bursty");
+
+  for (const panel of modePanels) {
+    panel.hidden = panel.dataset.modePanel !== mode;
+  }
+  for (const tab of modeTabs) {
+    const input = tab.querySelector("input");
+    tab.classList.toggle("active", input.checked);
+  }
+  updateArchiveSettings();
+}
+
+function payloadFileTypes(payload) {
+  return payload.mode === "bursty" ? payload.file_types : [payload.file_type];
+}
+
+function payloadHasArchive(payload) {
+  return payloadFileTypes(payload).some((fileType) => fileType === "zip" || fileType === "zip_password");
+}
+
+function payloadHasPasswordArchive(payload) {
+  return payloadFileTypes(payload).includes("zip_password");
+}
+
+function updateArchiveSettings() {
+  const payload = formPayload();
+  const hasArchive = payloadHasArchive(payload);
+  const hasPasswordArchive = payloadHasPasswordArchive(payload);
+
+  archiveSettings.hidden = !hasArchive;
+  archivePasswordRow.hidden = !hasPasswordArchive;
 }
 
 function updateEstimate() {
   const payload = formPayload();
   const total = Math.max(0, payload.duration_minutes * payload.rate_per_minute);
-  estimatedCount.textContent = `${total.toLocaleString("ru-RU")} файлов`;
+  const formattedTotal = total.toLocaleString("ru-RU");
+  const modeLabel = payload.mode === "bursty" ? "Рваная" : "Равномерная";
+  estimatedCount.textContent = `${formattedTotal} файлов`;
+
+  const types = payload.mode === "bursty"
+    ? (payload.file_types.length > 0 ? payload.file_types.join(", ") : "тип не выбран")
+    : payload.file_type;
+  const size = payload.mode === "bursty"
+    ? `${payload.min_size_mb}-${payload.max_size_mb} MB`
+    : `${payload.size_mb} MB`;
+  const archive = payloadHasArchive(payload)
+    ? ` · глубина ${payload.archive_depth || 1}`
+    : "";
+
+  generationSummary.innerHTML = `
+    <strong>${formattedTotal} файлов</strong>
+    <span>${modeLabel} · ${escapeHTML(types)} · ${escapeHTML(size)}${archive}</span>
+  `;
+}
+
+function validatePayload(payload) {
+  if (payload.mode === "bursty") {
+    if (!payload.file_types || payload.file_types.length === 0) {
+      throw new Error("Выберите хотя бы один тип файла");
+    }
+    if (payload.min_size_mb <= 0 || payload.max_size_mb <= 0 || payload.min_size_mb > payload.max_size_mb) {
+      throw new Error("Проверьте диапазон размеров");
+    }
+  }
+  if (payloadHasArchive(payload) && (payload.archive_depth < 1 || payload.archive_depth > 5)) {
+    throw new Error("Глубина архива должна быть от 1 до 5");
+  }
+  if (payloadHasPasswordArchive(payload) && !payload.archive_password) {
+    throw new Error("Введите пароль для запароленного архива");
+  }
 }
 
 function taskPercent(task) {
@@ -82,12 +186,13 @@ function renderTasks() {
     const percent = taskPercent(task);
     const safeID = escapeHTML(task.id);
     const safeStatus = escapeHTML(task.status);
+    const archive = task.archive_depth ? ` · глубина ${task.archive_depth}` : "";
     const row = document.createElement("div");
     row.className = "task";
     row.innerHTML = `
       <div class="task-title">
         <strong>${safeID}</strong>
-        <span>${safeStatus} · ${task.size_mb} MB · ${task.duration_minutes} мин</span>
+        <span>${safeStatus} · ${task.mode || "uniform"} · ${task.min_size_mb || task.size_mb}-${task.max_size_mb || task.size_mb} MB${archive} · ${task.duration_minutes} мин</span>
       </div>
       <div>
         <div class="progress"><div style="width:${percent}%"></div></div>
@@ -200,24 +305,37 @@ async function deleteFile(filename) {
   }
 }
 
-generationForm.addEventListener("input", updateEstimate);
+generationForm.addEventListener("input", () => {
+  updateModePanels();
+  updateEstimate();
+});
+generationForm.addEventListener("change", () => {
+  updateModePanels();
+  updateEstimate();
+});
 generationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const submit = generationForm.querySelector("button[type='submit']");
   submit.disabled = true;
 
   try {
+    const payload = formPayload();
+    validatePayload(payload);
     const response = await request("/batch-generate", {
       method: "POST",
-      body: JSON.stringify(formPayload()),
+      body: JSON.stringify(payload),
     });
     tasks.set(response.task_id, {
       id: response.task_id,
       status: "running",
       generated_files: 0,
       total_files: response.count,
-      size_mb: Number(generationForm.elements.size_mb.value),
-      duration_minutes: Number(generationForm.elements.duration_minutes.value),
+      size_mb: payload.size_mb,
+      min_size_mb: payload.min_size_mb || payload.size_mb,
+      max_size_mb: payload.max_size_mb || payload.size_mb,
+      duration_minutes: payload.duration_minutes,
+      mode: payload.mode,
+      archive_depth: payload.archive_depth,
     });
     renderTasks();
     pollTask(response.task_id);
@@ -251,6 +369,7 @@ document.querySelector("#refreshTasks").addEventListener("click", () => {
 });
 document.querySelector("#refreshFiles").addEventListener("click", loadFiles);
 
+updateModePanels();
 updateEstimate();
 loadStatus();
 loadConfig();

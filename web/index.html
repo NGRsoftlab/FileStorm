@@ -22,33 +22,125 @@
         <span id="estimatedCount">0 файлов</span>
       </div>
 
-      <form id="generationForm" class="form-grid">
-        <label>
-          Тип файла
-          <select name="file_type">
-            <option value="binary">Binary</option>
-            <option value="text">Text</option>
-            <option value="json">JSON</option>
-            <option value="pdf">PDF</option>
-          </select>
-        </label>
+      <form id="generationForm" class="generation-form mode-uniform">
+        <fieldset class="mode-tabs">
+          <legend>Режим нагрузки</legend>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="uniform" checked>
+            <span>
+              <strong>Равномерная</strong>
+              <small>Один формат, один размер</small>
+            </span>
+          </label>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="bursty">
+            <span>
+              <strong>Рваная</strong>
+              <small>Случайный формат и размер</small>
+            </span>
+          </label>
+        </fieldset>
 
-        <label>
-          Размер, MB
-          <input name="size_mb" type="number" min="1" step="1" value="10" required>
-        </label>
+        <div class="settings-grid">
+          <div class="settings-group">
+            <div class="group-title">Файлы</div>
 
-        <label>
-          Длительность, мин
-          <input name="duration_minutes" type="number" min="1" step="1" value="10" required>
-        </label>
+            <label data-mode-panel="uniform">
+              Тип файла
+              <select name="file_type">
+                <option value="binary">Binary</option>
+                <option value="text">Text</option>
+                <option value="json">JSON</option>
+                <option value="pdf">PDF</option>
+                <option value="zip">ZIP</option>
+                <option value="zip_password">ZIP + пароль</option>
+              </select>
+            </label>
 
-        <label>
-          Файлов в минуту
-          <input name="rate_per_minute" type="number" min="1" step="1" value="5" required>
-        </label>
+            <fieldset class="type-chip-grid" data-mode-panel="bursty" hidden>
+              <legend>Типы файлов</legend>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="binary" checked>
+                <span>Binary</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="text">
+                <span>Text</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="json">
+                <span>JSON</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="pdf">
+                <span>PDF</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="zip">
+                <span>ZIP</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="zip_password">
+                <span>ZIP + пароль</span>
+              </label>
+            </fieldset>
 
-        <button type="submit" class="primary-button">Запустить</button>
+            <label data-mode-panel="uniform">
+              Размер, MB
+              <input name="size_mb" type="number" min="0.001" step="0.001" value="10" required>
+            </label>
+
+            <div class="range-grid" data-mode-panel="bursty" hidden>
+              <label>
+                Мин. размер, MB
+                <input name="min_size_mb" type="number" min="0.001" step="0.001" value="0.1">
+              </label>
+              <label>
+                Макс. размер, MB
+                <input name="max_size_mb" type="number" min="0.001" step="0.001" value="10">
+              </label>
+            </div>
+
+            <div class="archive-settings" id="archiveSettings" hidden>
+              <div class="group-title">Архив</div>
+              <label>
+                Глубина вложенности
+                <select name="archive_depth">
+                  <option value="1">1 уровень</option>
+                  <option value="2">2 уровня</option>
+                  <option value="3">3 уровня</option>
+                  <option value="4">4 уровня</option>
+                  <option value="5">5 уровней</option>
+                </select>
+              </label>
+              <label id="archivePasswordRow" hidden>
+                Пароль архива
+                <input name="archive_password" type="text" value="password">
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="group-title">Поток</div>
+
+            <label>
+              Длительность, мин
+              <input name="duration_minutes" type="number" min="1" step="1" value="10" required>
+            </label>
+
+            <label>
+              Файлов в минуту
+              <input name="rate_per_minute" type="number" min="1" step="1" value="5" required>
+            </label>
+
+            <div class="generation-summary" id="generationSummary">
+              <strong>50 файлов</strong>
+              <span>Равномерная · Binary · 10 MB</span>
+            </div>
+
+            <button type="submit" class="primary-button">Запустить</button>
+          </div>
+        </div>
       </form>
     </section>
 

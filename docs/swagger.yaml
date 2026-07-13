@@ -1,6 +1,12 @@
 definitions:
   file-generator_internal_models.BatchGenerateRequest:
     properties:
+      archive_depth:
+        example: 1
+        type: integer
+      archive_password:
+        example: password
+        type: string
       count:
         type: integer
       duration_hours:
@@ -12,12 +18,28 @@ definitions:
       file_type:
         example: binary
         type: string
+      file_types:
+        example:
+        - binary
+        - json
+        items:
+          type: string
+        type: array
+      max_size_mb:
+        example: 100
+        type: number
+      min_size_mb:
+        example: 0.1
+        type: number
+      mode:
+        example: uniform
+        type: string
       rate_per_minute:
         example: 5
         type: integer
       size_mb:
         example: 10
-        type: integer
+        type: number
     type: object
   file-generator_internal_models.BatchGenerateResponse:
     properties:
@@ -39,14 +61,26 @@ definitions:
     type: object
   file-generator_internal_models.GenerationTask:
     properties:
+      archive_depth:
+        type: integer
       duration_minutes:
         type: integer
+      file_types:
+        items:
+          type: string
+        type: array
       generated_files:
         type: integer
       id:
         type: string
+      max_size_mb:
+        type: number
+      min_size_mb:
+        type: number
+      mode:
+        type: string
       size_mb:
-        type: integer
+        type: number
       start_time:
         type: string
       status:

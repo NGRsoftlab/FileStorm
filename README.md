@@ -1,6 +1,11 @@
 # File Generator
 
-Веб-приложение и HTTP API для генерации файлов заданного типа, размера и скорости. Поддерживаются `binary`, `text`, `json` и `pdf`.
+Веб-приложение и HTTP API для генерации файлов заданного типа, размера и скорости. Поддерживаются `binary`, `text`, `json`, `pdf`, обычные ZIP-архивы и ZIP-архивы с паролем.
+
+Режимы генерации:
+
+- `uniform` - равномерная нагрузка, один тип файла и один размер.
+- `bursty` - рваная нагрузка, случайный интервал между файлами, несколько типов файлов и случайный размер из заданного диапазона.
 
 ## Требования
 
@@ -24,7 +29,7 @@ server:
   port: "8080"
 
 generator:
-  min_size_mb: 1
+  min_size_mb: 0.001
   max_size_mb: 10240
   creation_duration_minutes: 60
   generation_rate_per_minute: 10
@@ -59,14 +64,47 @@ docker run --rm \
 
 ## Пример API
 
-Запуск генерации на 15 минут:
+Запуск равномерной генерации на 15 минут:
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/batch-generate \
   -H "Content-Type: application/json" \
   -d '{
+    "mode": "uniform",
     "file_type": "json",
-    "size_mb": 5,
+    "size_mb": 0.5,
+    "duration_minutes": 15,
+    "rate_per_minute": 4
+  }'
+```
+
+Запуск рваной генерации:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "bursty",
+    "file_types": ["binary", "json", "pdf", "zip"],
+    "min_size_mb": 0.1,
+    "max_size_mb": 20,
+    "archive_depth": 3,
+    "duration_minutes": 15,
+    "rate_per_minute": 4
+  }'
+```
+
+Запуск генерации запароленных архивов:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "uniform",
+    "file_type": "zip_password",
+    "size_mb": 0.5,
+    "archive_depth": 5,
+    "archive_password": "password",
     "duration_minutes": 15,
     "rate_per_minute": 4
   }'

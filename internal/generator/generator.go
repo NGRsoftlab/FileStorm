@@ -6,6 +6,7 @@ import (
 	"file-generator/internal/models"
 	"fmt"
 	"log"
+	"math"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -17,7 +18,6 @@ import (
 
 type Generator struct {
 	outputPath  string
-	fileCounter int64
 	maxWorkers  int                               // максимальное число горутин
 	tasks       map[string]*models.GenerationTask // явно указываем пакет
 	cancelChans map[string]chan struct{}          // каналы для отмены
@@ -40,7 +40,6 @@ func (g *Generator) ensureOutputPath() error {
 func NewGenerator(outputPath string) *Generator {
 	return &Generator{
 		outputPath:  outputPath,
-		fileCounter: 0,
 		maxWorkers:  100,                                     // число горутин (вроде надо начать с 10)
 		tasks:       make(map[string]*models.GenerationTask), // явно указываем пакет
 		cancelChans: make(map[string]chan struct{}),
@@ -59,13 +58,13 @@ func (g *Generator) SetOutputPath(outputPath string) {
 	g.outputPath = outputPath
 }
 
-func (g *Generator) GenerateFile(filename string, sizeMB int) error {
+func (g *Generator) GenerateFile(filename string, sizeMB float64) error {
 	if err := g.ensureOutputPath(); err != nil {
 		return err
 	}
 
 	filePath := filepath.Join(g.getOutputPath(), filename)
-	log.Printf("Attempting to create file: %s (size: %d MB)", filePath, sizeMB)
+	log.Printf("Attempting to create file: %s (size: %.3f MB)", filePath, sizeMB)
 
 	// Уникальный seed для каждого файла
 	seed := time.Now().UnixNano() ^ int64(len(filename))
@@ -78,7 +77,7 @@ func (g *Generator) GenerateFile(filename string, sizeMB int) error {
 	}
 	defer file.Close()
 
-	sizeBytes := int64(sizeMB) * 1024 * 1024
+	sizeBytes := sizeMBToBytes(sizeMB)
 	buffer := make([]byte, 4*1024*1024) // 4 MB buffer
 
 	for written := int64(0); written < sizeBytes; {
@@ -124,7 +123,7 @@ func (g *Generator) ListFiles() ([]FileInfo, error) {
 			}
 			files = append(files, FileInfo{
 				Filename:  entry.Name(),
-				SizeMB:    int(info.Size() / (1024 * 1024)),
+				SizeMB:    bytesToSizeMB(info.Size()),
 				CreatedAt: info.ModTime(),
 				Path:      filepath.Join(outputPath, entry.Name()),
 			})
@@ -135,7 +134,7 @@ func (g *Generator) ListFiles() ([]FileInfo, error) {
 
 type FileInfo struct {
 	Filename  string    `json:"filename"`
-	SizeMB    int       `json:"size_mb"`
+	SizeMB    float64   `json:"size_mb"`
 	CreatedAt time.Time `json:"created_at"`
 	Path      string    `json:"path"`
 }
@@ -148,13 +147,13 @@ func (g *Generator) DeleteFile(filename string) error {
 	return os.Remove(filePath)
 }
 
-func (g *Generator) GenerateTextFile(filename string, sizeMB int) error {
+func (g *Generator) GenerateTextFile(filename string, sizeMB float64) error {
 	if err := g.ensureOutputPath(); err != nil {
 		return err
 	}
 
 	filePath := filepath.Join(g.getOutputPath(), filename)
-	log.Printf("Attempting to create text file: %s (size: %d MB)", filePath, sizeMB)
+	log.Printf("Attempting to create text file: %s (size: %.3f MB)", filePath, sizeMB)
 
 	file, err := os.Create(filePath)
 	if err != nil {
@@ -165,7 +164,7 @@ func (g *Generator) GenerateTextFile(filename string, sizeMB int) error {
 	writer := bufio.NewWriterSize(file, 4*1024*1024)
 	defer writer.Flush()
 
-	sizeBytes := int64(sizeMB) * 1024 * 1024
+	sizeBytes := sizeMBToBytes(sizeMB)
 	words := []string{"hello", "world", "test", "file", "generator", "api", "server", "go", "programming"}
 
 	var sb strings.Builder
@@ -194,13 +193,13 @@ func (g *Generator) GenerateTextFile(filename string, sizeMB int) error {
 	return nil
 }
 
-func (g *Generator) GenerateJSONFile(filename string, sizeMB int) error {
+func (g *Generator) GenerateJSONFile(filename string, sizeMB float64) error {
 	if err := g.ensureOutputPath(); err != nil {
 		return err
 	}
 
 	filePath := filepath.Join(g.getOutputPath(), filename)
-	log.Printf("Attempting to create JSON file: %s (size: %d MB)", filePath, sizeMB)
+	log.Printf("Attempting to create JSON file: %s (size: %.3f MB)", filePath, sizeMB)
 
 	file, err := os.Create(filePath)
 	if err != nil {
@@ -208,7 +207,7 @@ func (g *Generator) GenerateJSONFile(filename string, sizeMB int) error {
 	}
 	defer file.Close()
 
-	sizeBytes := int64(sizeMB) * 1024 * 1024
+	sizeBytes := sizeMBToBytes(sizeMB)
 	written := int64(0)
 
 	for written < sizeBytes {
@@ -242,6 +241,9 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 	cancelChan := make(chan struct{})
 	totalMinutes := req.EffectiveDurationMinutes()
 	totalFiles := req.TotalFiles()
+	mode := req.EffectiveMode()
+	fileTypes := req.EffectiveFileTypes()
+	minSizeMB, maxSizeMB := req.EffectiveSizeRange()
 
 	task := &models.GenerationTask{
 		ID:              taskID,
@@ -249,8 +251,13 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 		Status:          "running",
 		Generated:       0,
 		Total:           totalFiles,
-		SizeMB:          req.SizeMB,
+		SizeMB:          maxSizeMB,
+		MinSizeMB:       minSizeMB,
+		MaxSizeMB:       maxSizeMB,
 		DurationMinutes: totalMinutes,
+		Mode:            mode,
+		FileTypes:       fileTypes,
+		ArchiveDepth:    req.ArchiveDepth,
 	}
 
 	g.mu.Lock()
@@ -268,6 +275,7 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 		taskCh := make(chan int, g.maxWorkers*2)
 		var workerWg sync.WaitGroup
 		var generated int32
+		var taskFileCounter int64
 
 		updateProgress := func(value int32) {
 			g.mu.Lock()
@@ -279,29 +287,21 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 			workerWg.Add(1)
 			go func(workerID int) {
 				defer workerWg.Done()
+				rng := rand.New(rand.NewSource(time.Now().UnixNano() ^ int64(workerID)))
 				for range taskCh {
 					select {
 					case <-cancelChan:
 						return
 					default:
-						filename := g.generateFilename(req.FileType)
-						var err error
-						switch req.FileType {
-						case "text":
-							err = g.GenerateTextFile(filename, req.SizeMB)
-						case "json":
-							err = g.GenerateJSONFile(filename, req.SizeMB)
-						case "pdf":
-							err = g.GeneratePDFFile(filename, req.SizeMB)
-						case "binary":
-							fallthrough
-						default:
-							err = g.GenerateFile(filename, req.SizeMB)
-						}
+						fileType := chooseFileType(fileTypes, rng)
+						sizeMB := chooseSizeMB(minSizeMB, maxSizeMB, rng)
+						fileNumber := atomic.AddInt64(&taskFileCounter, 1)
+						filename := generateFilename(fileType, fileNumber)
+						err := g.generateByType(filename, fileType, sizeMB, req.ArchiveDepth, req.ArchivePassword)
 						if err == nil {
 							updateProgress(atomic.AddInt32(&generated, 1))
 						} else {
-							log.Printf("[ERROR] Failed to generate %s file: %v", req.FileType, err)
+							log.Printf("[ERROR] Failed to generate %s file: %v", fileType, err)
 						}
 					}
 				}
@@ -312,19 +312,21 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 		if interval <= 0 {
 			interval = time.Nanosecond
 		}
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
+		schedulerRNG := rand.New(rand.NewSource(time.Now().UnixNano() ^ int64(totalFiles)))
 
 		for i := 0; i < totalFiles; i++ {
+			delay := nextScheduleDelay(mode, interval, schedulerRNG)
+			timer := time.NewTimer(delay)
 			select {
 			case <-cancelChan:
+				timer.Stop()
 				g.mu.Lock()
 				task.Status = "cancelled"
 				g.mu.Unlock()
 				close(taskCh)
 				workerWg.Wait()
 				return
-			case <-ticker.C:
+			case <-timer.C:
 				taskCh <- i
 				if i%100 == 0 { // Логируем прогресс каждые 100 файлов
 					log.Printf("[PROGRESS] Task %s: %d/%d files scheduled", taskID, i, totalFiles)
@@ -346,13 +348,76 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 	return taskID, nil
 }
 
-func (g *Generator) GeneratePDFFile(filename string, sizeMB int) error {
+func chooseFileType(fileTypes []string, rng *rand.Rand) string {
+	if len(fileTypes) == 0 {
+		return "binary"
+	}
+	return fileTypes[rng.Intn(len(fileTypes))]
+}
+
+func chooseSizeMB(minSizeMB, maxSizeMB float64, rng *rand.Rand) float64 {
+	if maxSizeMB <= minSizeMB {
+		return minSizeMB
+	}
+	sizeMB := minSizeMB + rng.Float64()*(maxSizeMB-minSizeMB)
+	return math.Round(sizeMB*1000) / 1000
+}
+
+func sizeMBToBytes(sizeMB float64) int64 {
+	if sizeMB <= 0 {
+		return 0
+	}
+
+	sizeBytes := int64(math.Round(sizeMB * 1024 * 1024))
+	if sizeBytes < 1 {
+		return 1
+	}
+	return sizeBytes
+}
+
+func bytesToSizeMB(sizeBytes int64) float64 {
+	sizeMB := float64(sizeBytes) / (1024 * 1024)
+	return math.Round(sizeMB*1000) / 1000
+}
+
+func nextScheduleDelay(mode string, baseInterval time.Duration, rng *rand.Rand) time.Duration {
+	if mode != models.ModeBursty {
+		return baseInterval
+	}
+
+	maxDelay := int64(baseInterval * 2)
+	if maxDelay <= 0 {
+		return time.Nanosecond
+	}
+	return time.Duration(rng.Int63n(maxDelay + 1))
+}
+
+func (g *Generator) generateByType(filename, fileType string, sizeMB float64, archiveDepth int, archivePassword string) error {
+	switch fileType {
+	case "text":
+		return g.GenerateTextFile(filename, sizeMB)
+	case "json":
+		return g.GenerateJSONFile(filename, sizeMB)
+	case "pdf":
+		return g.GeneratePDFFile(filename, sizeMB)
+	case "zip":
+		return g.GenerateArchiveFile(filename, sizeMB, archiveDepth, "")
+	case "zip_password":
+		return g.GenerateArchiveFile(filename, sizeMB, archiveDepth, archivePassword)
+	case "binary":
+		fallthrough
+	default:
+		return g.GenerateFile(filename, sizeMB)
+	}
+}
+
+func (g *Generator) GeneratePDFFile(filename string, sizeMB float64) error {
 	if err := g.ensureOutputPath(); err != nil {
 		return err
 	}
 
 	filePath := filepath.Join(g.getOutputPath(), filename)
-	targetBytes := int64(sizeMB) * 1024 * 1024
+	targetBytes := sizeMBToBytes(sizeMB)
 	header := []byte("%PDF-1.4\n% file-generator\n")
 	footer := []byte("\n%%EOF\n")
 
@@ -419,7 +484,7 @@ func (g *Generator) GetTaskStatus(taskID string) (*models.GenerationTask, error)
 }
 
 // Вспомогательный метод для генерации имени файла с учётом типа и порядкового номера
-func (g *Generator) generateFilename(fileType string) string {
+func generateFilename(fileType string, counter int64) string {
 	ext := "bin"
 	switch fileType {
 	case "text":
@@ -428,13 +493,12 @@ func (g *Generator) generateFilename(fileType string) string {
 		ext = "json"
 	case "pdf":
 		ext = "pdf"
+	case "zip", "zip_password":
+		ext = "zip"
 	}
 
 	// Получаем наносекундную временную метку
 	timestamp := time.Now().UnixNano()
-
-	// Атомарно увеличиваем счётчик и получаем порядковый номер
-	counter := atomic.AddInt64(&g.fileCounter, 1)
 
 	// Форматируем имя: наносекунда + порядковый номер (6 цифр с ведущими нулями)
 	return fmt.Sprintf("file_%d_%06d.%s", timestamp, counter, ext)
