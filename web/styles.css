@@ -20,15 +20,6 @@
   display: none !important;
 }
 
-.generation-form.mode-uniform [data-mode-panel="bursty"],
-.generation-form.mode-bursty [data-mode-panel="uniform"] {
-  display: none !important;
-}
-
-.generation-form.mode-bursty [data-mode-panel="bursty"] {
-  display: grid !important;
-}
-
 body {
   margin: 0;
   min-height: 100vh;
@@ -234,7 +225,7 @@ input[type="checkbox"] {
 
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -265,7 +256,13 @@ input[type="checkbox"] {
 .mode-tab span {
   display: grid;
   gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+
+.mixed-controls { display: grid; gap: 14px; }
+.generation-summary span { overflow-wrap: anywhere; }
+.type-chip input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 .mode-tab strong {
   font-size: 15px;

@@ -266,6 +266,10 @@ const docTemplate = `{
                         "json"
                     ]
                 },
+                "load_mode": {
+                    "type": "string",
+                    "example": "bursty"
+                },
                 "malicious_types": {
                     "type": "array",
                     "items": {
@@ -292,9 +296,17 @@ const docTemplate = `{
                     "type": "integer",
                     "example": 5
                 },
+                "sample_percent": {
+                    "type": "integer",
+                    "example": 20
+                },
                 "size_mb": {
                     "type": "number",
                     "example": 10
+                },
+                "size_mode": {
+                    "type": "string",
+                    "example": "range"
                 }
             }
         },
@@ -335,6 +347,9 @@ const docTemplate = `{
                 "duration_minutes": {
                     "type": "integer"
                 },
+                "failed_files": {
+                    "type": "integer"
+                },
                 "file_types": {
                     "type": "array",
                     "items": {
@@ -344,7 +359,16 @@ const docTemplate = `{
                 "generated_files": {
                     "type": "integer"
                 },
+                "generated_samples": {
+                    "type": "integer"
+                },
+                "generated_synthetic": {
+                    "type": "integer"
+                },
                 "id": {
+                    "type": "string"
+                },
+                "load_mode": {
                     "type": "string"
                 },
                 "malicious_types": {
@@ -361,6 +385,12 @@ const docTemplate = `{
                 },
                 "mode": {
                     "type": "string"
+                },
+                "planned_samples": {
+                    "type": "integer"
+                },
+                "sample_percent": {
+                    "type": "integer"
                 },
                 "size_mb": {
                     "type": "number"

@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -244,6 +243,12 @@ func (g *Generator) GenerateJSONFile(filename string, sizeMB float64) error {
 }
 
 func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string, error) {
+	if req.TotalFiles() <= 0 || req.RatePerMinute <= 0 {
+		return "", fmt.Errorf("count and rate must be positive")
+	}
+	if req.EffectiveMode() == models.ModeMixed && (req.SamplePercent < 0 || req.SamplePercent > 100) {
+		return "", fmt.Errorf("invalid sample percent")
+	}
 	taskID := fmt.Sprintf("task_%d", time.Now().UnixNano())
 	cancelChan := make(chan struct{})
 	totalMinutes := req.EffectiveDurationMinutes()
@@ -269,6 +274,9 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 		FileTypes:       fileTypes,
 		MaliciousTypes:  req.MaliciousTypes,
 		ArchiveDepth:    req.ArchiveDepth,
+		LoadMode:        req.EffectiveLoadMode(),
+		SamplePercent:   req.SamplePercent,
+		PlannedSamples:  req.SampleCount(),
 	}
 
 	g.mu.Lock()
@@ -283,49 +291,52 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 			g.mu.Unlock()
 		}()
 
-		taskCh := make(chan int, g.maxWorkers*2)
-		var workerWg sync.WaitGroup
-		var generated int32
-		var taskFileCounter int64
-
-		updateProgress := func(value int32) {
-			g.mu.Lock()
-			task.Generated = int(value)
-			g.mu.Unlock()
+		type job struct {
+			number int
+			sample bool
 		}
+		taskCh := make(chan job, g.maxWorkers*2)
+		var workerWg sync.WaitGroup
 
 		for w := 0; w < g.maxWorkers; w++ {
 			workerWg.Add(1)
 			go func(workerID int) {
 				defer workerWg.Done()
 				rng := rand.New(rand.NewSource(time.Now().UnixNano() ^ int64(workerID)))
-				for range taskCh {
+				for item := range taskCh {
 					select {
 					case <-cancelChan:
 						return
 					default:
-						fileType := chooseFileType(fileTypes, rng)
-						sizeMB := chooseSizeMB(minSizeMB, maxSizeMB, rng)
-						fileNumber := atomic.AddInt64(&taskFileCounter, 1)
-						if mode == models.ModeMalicious {
-							_, err := g.generateMaliciousFile(fileType, fileNumber, rng)
-							if err == nil {
-								updateProgress(atomic.AddInt32(&generated, 1))
-							} else {
-								log.Printf("[ERROR] Failed to generate malicious %s file: %v", fileType, err)
-							}
-							continue
-						}
-						archivePassword := ""
-						if fileType == "zip_password" {
-							archivePassword = g.resolveArchivePassword(req.ArchivePassword, req.ArchivePasswordMode, fileNumber, rng)
-						}
-						filename := generateFilename(fileType, fileNumber, archivePassword, req.ArchivePasswordMode)
-						err := g.generateByType(filename, fileType, sizeMB, req.ArchiveDepth, archivePassword)
-						if err == nil {
-							updateProgress(atomic.AddInt32(&generated, 1))
+						var err error
+						fileNumber := int64(item.number)
+						if item.sample {
+							fileType := chooseFileType(req.EffectiveMaliciousTypes(), rng)
+							_, err = g.generateMaliciousFile(fileType, fileNumber, rng)
 						} else {
-							log.Printf("[ERROR] Failed to generate %s file: %v", fileType, err)
+							fileType := chooseFileType(fileTypes, rng)
+							sizeMB := chooseSizeMB(minSizeMB, maxSizeMB, rng)
+							archivePassword := ""
+							if fileType == "zip_password" {
+								archivePassword = g.resolveArchivePassword(req.ArchivePassword, req.ArchivePasswordMode, fileNumber, rng)
+							}
+							filename := generateFilename(fileType, fileNumber, archivePassword, req.ArchivePasswordMode)
+							err = g.generateByType(filename, fileType, sizeMB, req.ArchiveDepth, archivePassword)
+						}
+						g.mu.Lock()
+						if err != nil {
+							task.Failed++
+						} else {
+							task.Generated++
+							if item.sample {
+								task.GeneratedSamples++
+							} else {
+								task.GeneratedSynthetic++
+							}
+						}
+						g.mu.Unlock()
+						if err != nil {
+							log.Printf("[ERROR] Failed to generate file %d: %v", item.number, err)
 						}
 					}
 				}
@@ -337,21 +348,31 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 			interval = time.Nanosecond
 		}
 		schedulerRNG := rand.New(rand.NewSource(time.Now().UnixNano() ^ int64(totalFiles)))
+		remainingSamples := req.SampleCount()
+		cancelled := false
 
+	schedule:
 		for i := 0; i < totalFiles; i++ {
-			delay := nextScheduleDelay(mode, interval, schedulerRNG)
+			delay := nextScheduleDelay(req.EffectiveLoadMode(), interval, schedulerRNG)
 			timer := time.NewTimer(delay)
 			select {
 			case <-cancelChan:
 				timer.Stop()
-				g.mu.Lock()
-				task.Status = "cancelled"
-				g.mu.Unlock()
-				close(taskCh)
-				workerWg.Wait()
-				return
+				cancelled = true
+				break schedule
 			case <-timer.C:
-				taskCh <- i
+				// Sampling without replacement gives an exact rounded quota
+				// while keeping memory usage independent of the task size.
+				sample := remainingSamples > 0 && schedulerRNG.Intn(totalFiles-i) < remainingSamples
+				if sample {
+					remainingSamples--
+				}
+				select {
+				case taskCh <- job{number: i + 1, sample: sample}:
+				case <-cancelChan:
+					cancelled = true
+					break schedule
+				}
 				if i%100 == 0 { // Логируем прогресс каждые 100 файлов
 					log.Printf("[PROGRESS] Task %s: %d/%d files scheduled", taskID, i, totalFiles)
 				}
@@ -362,11 +383,21 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 		workerWg.Wait()
 
 		g.mu.Lock()
-		task.Generated = int(generated)
 		task.Status = "completed"
+		select {
+		case <-cancelChan:
+			cancelled = true
+		default:
+		}
+		if cancelled {
+			task.Status = "cancelled"
+		} else if task.Failed > 0 {
+			task.Status = "failed"
+		}
+		generated := task.Generated
 		g.mu.Unlock()
 
-		log.Printf("[SUCCESS] Task %s completed: %d/%d files generated", taskID, task.Generated, totalFiles)
+		log.Printf("[INFO] Task %s finished: %d/%d files generated", taskID, generated, totalFiles)
 	}()
 
 	return taskID, nil

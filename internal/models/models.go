@@ -35,6 +35,7 @@ const (
 	ModeUniform   = "uniform"
 	ModeBursty    = "bursty"
 	ModeMalicious = "malicious"
+	ModeMixed     = "mixed"
 )
 
 const (
@@ -46,6 +47,7 @@ var SupportedModes = map[string]bool{
 	ModeUniform:   true,
 	ModeBursty:    true,
 	ModeMalicious: true,
+	ModeMixed:     true,
 }
 
 var SupportedArchivePasswordModes = map[string]bool{
@@ -72,7 +74,7 @@ func (r BatchGenerateRequest) EffectiveFileTypes() []string {
 
 func (r BatchGenerateRequest) EffectiveMaliciousTypes() []string {
 	values := r.MaliciousTypes
-	if values == nil {
+	if values == nil && r.EffectiveMode() != ModeMixed {
 		values = r.FileTypes
 		if values == nil && r.FileType != "" && r.FileType != "binary" {
 			values = []string{r.FileType}
@@ -91,7 +93,7 @@ func (r BatchGenerateRequest) EffectiveMaliciousTypes() []string {
 }
 
 func (r BatchGenerateRequest) EffectiveSizeRange() (float64, float64) {
-	if r.EffectiveMode() == ModeBursty {
+	if r.EffectiveMode() == ModeBursty || (r.EffectiveMode() == ModeMixed && r.SizeMode == "range") {
 		minSize := r.MinSizeMB
 		maxSize := r.MaxSizeMB
 
@@ -124,21 +126,56 @@ func (r BatchGenerateRequest) TotalFiles() int {
 	return r.RatePerMinute * r.EffectiveDurationMinutes()
 }
 
+func (r BatchGenerateRequest) HasSyntheticFiles() bool {
+	return r.EffectiveMode() != ModeMalicious && (r.EffectiveMode() != ModeMixed || r.SamplePercent < 100)
+}
+
+func (r BatchGenerateRequest) HasSampleFiles() bool {
+	return r.EffectiveMode() == ModeMalicious || (r.EffectiveMode() == ModeMixed && r.SamplePercent > 0)
+}
+
+func (r BatchGenerateRequest) EffectiveLoadMode() string {
+	if r.EffectiveMode() == ModeMixed {
+		if r.LoadMode == "" {
+			return ModeUniform
+		}
+		return r.LoadMode
+	}
+	return r.EffectiveMode()
+}
+
+func (r BatchGenerateRequest) SampleCount() int {
+	total := r.TotalFiles()
+	if r.EffectiveMode() == ModeMalicious {
+		return total
+	}
+	if r.EffectiveMode() != ModeMixed {
+		return 0
+	}
+	return total/100*r.SamplePercent + (total%100*r.SamplePercent+50)/100
+}
+
 // GenerationTask представляет задачу пакетной генерации
 type GenerationTask struct {
-	ID              string    `json:"id"`
-	StartTime       time.Time `json:"start_time"`
-	Status          string    `json:"status"` // "running", "completed", "cancelled"
-	Generated       int       `json:"generated_files"`
-	Total           int       `json:"total_files"`
-	SizeMB          float64   `json:"size_mb"`
-	MinSizeMB       float64   `json:"min_size_mb,omitempty"`
-	MaxSizeMB       float64   `json:"max_size_mb,omitempty"`
-	DurationMinutes int       `json:"duration_minutes"`
-	Mode            string    `json:"mode"`
-	FileTypes       []string  `json:"file_types,omitempty"`
-	ArchiveDepth    int       `json:"archive_depth,omitempty"`
-	MaliciousTypes  []string  `json:"malicious_types,omitempty"`
+	ID                 string    `json:"id"`
+	StartTime          time.Time `json:"start_time"`
+	Status             string    `json:"status"` // "running", "completed", "cancelled"
+	Generated          int       `json:"generated_files"`
+	Total              int       `json:"total_files"`
+	SizeMB             float64   `json:"size_mb"`
+	MinSizeMB          float64   `json:"min_size_mb,omitempty"`
+	MaxSizeMB          float64   `json:"max_size_mb,omitempty"`
+	DurationMinutes    int       `json:"duration_minutes"`
+	Mode               string    `json:"mode"`
+	FileTypes          []string  `json:"file_types,omitempty"`
+	ArchiveDepth       int       `json:"archive_depth,omitempty"`
+	MaliciousTypes     []string  `json:"malicious_types,omitempty"`
+	LoadMode           string    `json:"load_mode,omitempty"`
+	SamplePercent      int       `json:"sample_percent"`
+	PlannedSamples     int       `json:"planned_samples"`
+	GeneratedSamples   int       `json:"generated_samples"`
+	GeneratedSynthetic int       `json:"generated_synthetic"`
+	Failed             int       `json:"failed_files"`
 }
 
 // BatchGenerateRequest параметры для пакетной генерации файлов
@@ -157,6 +194,9 @@ type BatchGenerateRequest struct {
 	ArchivePassword     string   `json:"archive_password,omitempty" example:"password"`
 	ArchivePasswordMode string   `json:"archive_password_mode,omitempty" example:"static"`
 	Count               int      `json:"count,omitempty"`
+	LoadMode            string   `json:"load_mode,omitempty" example:"bursty"`
+	SizeMode            string   `json:"size_mode,omitempty" example:"range"`
+	SamplePercent       int      `json:"sample_percent" example:"20"`
 }
 
 // BatchGenerateResponse ответ после пакетной генерации

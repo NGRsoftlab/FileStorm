@@ -63,6 +63,22 @@ function formPayload() {
     rate_per_minute: Number(formData.get("rate_per_minute")),
   };
 
+  if (mode === "mixed") {
+    payload.sample_percent = Number(formData.get("sample_percent"));
+    payload.load_mode = formData.get("load_mode") || "uniform";
+    payload.size_mode = formData.get("size_mode") || "fixed";
+    payload.file_types = payload.sample_percent < 100 ? formData.getAll("file_types") : [];
+    payload.malicious_types = payload.sample_percent > 0 ? formData.getAll("malicious_types") : [];
+    if (payload.sample_percent < 100) {
+      if (payload.size_mode === "range") {
+        payload.min_size_mb = Number(formData.get("min_size_mb"));
+        payload.max_size_mb = Number(formData.get("max_size_mb"));
+      } else { payload.size_mb = Number(formData.get("size_mb")); }
+    }
+    appendArchiveOptions(payload, formData);
+    return payload;
+  }
+
   if (mode === "malicious") {
     payload.malicious_types = Array.from(
       generationForm.querySelectorAll('input[name="malicious_types"]:checked'),
@@ -106,11 +122,18 @@ function currentMode() {
 
 function updateModePanels() {
   const mode = currentMode();
+  const percent = Number(generationForm.elements.sample_percent.value);
+  const sizeMode = generationForm.elements.size_mode.value;
   generationForm.classList.toggle("mode-uniform", mode === "uniform");
   generationForm.classList.toggle("mode-bursty", mode === "bursty");
 
   for (const panel of modePanels) {
-    panel.hidden = panel.dataset.modePanel !== mode;
+    panel.hidden = !panel.dataset.modePanel.split(" ").includes(mode);
+    if (mode === "mixed") {
+      if (panel.dataset.mixedSource === "synthetic" && percent === 100) panel.hidden = true;
+      if (panel.dataset.mixedSource === "samples" && percent === 0) panel.hidden = true;
+      if (panel.dataset.sizeMode && panel.dataset.sizeMode !== sizeMode) panel.hidden = true;
+    }
     for (const input of panel.querySelectorAll("input, select")) {
       input.disabled = panel.hidden;
     }
@@ -119,12 +142,15 @@ function updateModePanels() {
     const input = tab.querySelector("input");
     tab.classList.toggle("active", input.checked);
   }
+  document.querySelector("#rateLabel").textContent = mode === "bursty" ||
+    (mode === "mixed" && generationForm.elements.load_mode.value === "bursty")
+    ? "Файлов в минуту, в среднем" : "Файлов в минуту";
   updateArchiveSettings();
 }
 
 function payloadFileTypes(payload) {
   if (payload.mode === "malicious") return payload.malicious_types;
-  return payload.mode === "bursty" ? payload.file_types : [payload.file_type];
+  return payload.mode === "bursty" || payload.mode === "mixed" ? payload.file_types : [payload.file_type];
 }
 
 function payloadHasArchive(payload) {
@@ -153,6 +179,20 @@ function updateEstimate() {
   const payload = formPayload();
   const total = Math.max(0, payload.duration_minutes * payload.rate_per_minute);
   const formattedTotal = total.toLocaleString("ru-RU");
+  if (payload.mode === "mixed") {
+    const samples = Math.round(total * payload.sample_percent / 100);
+    const size = payload.size_mode === "range" ? `${payload.min_size_mb}-${payload.max_size_mb} MB` : `${payload.size_mb} MB`;
+    const synthetic = payload.sample_percent < 100
+      ? `Синтетические: ${payload.file_types.join(", ") || "не выбраны"} · ${size}` : "";
+    const sample = payload.sample_percent > 0
+      ? `Образцы: ${payload.malicious_types.join(", ") || "не выбраны"} · исходный размер` : "";
+    estimatedCount.textContent = `${formattedTotal} файлов`;
+    generationSummary.innerHTML = `<strong>${formattedTotal} файлов</strong>
+      <span>${total - samples} синтетических · ${samples} образцов</span>
+      <span>${escapeHTML([synthetic, sample].filter(Boolean).join("; "))}</span>
+      <span>${payload.load_mode === "bursty" ? "Рваная" : "Равномерная"} нагрузка</span>`;
+    return;
+  }
   const modeLabel = payload.mode === "bursty" ? "Рваная" : payload.mode === "malicious" ? "Malicious" : "Равномерная";
   estimatedCount.textContent = `${formattedTotal} файлов`;
 
@@ -180,6 +220,19 @@ function updateEstimate() {
 }
 
 function validatePayload(payload) {
+  if (payload.mode === "mixed") {
+    if (!Number.isInteger(payload.sample_percent) || payload.sample_percent < 0 || payload.sample_percent > 100) {
+      throw new Error("Доля образцов должна быть целым числом от 0 до 100");
+    }
+    if (payload.sample_percent > 0 && payload.malicious_types.length === 0) throw new Error("Выберите форматы образцов");
+    if (payload.sample_percent < 100) {
+      if (payload.file_types.length === 0) throw new Error("Выберите синтетические форматы");
+      if (payload.size_mode === "range" && (!(payload.min_size_mb > 0) || !(payload.max_size_mb >= payload.min_size_mb))) {
+        throw new Error("Проверьте диапазон размеров синтетических файлов");
+      }
+      if (payload.size_mode === "fixed" && !(payload.size_mb > 0)) throw new Error("Укажите размер синтетических файлов");
+    }
+  }
   if (payload.mode === "malicious") {
     if (!payload.malicious_types || payload.malicious_types.length === 0) {
       throw new Error("Выберите хотя бы один формат образца");
@@ -226,12 +279,15 @@ function renderTasks() {
     const size = task.mode === "malicious"
       ? "исходный размер образца"
       : `${task.min_size_mb || task.size_mb}-${task.max_size_mb || task.size_mb} MB`;
+    const details = task.mode === "mixed"
+      ? `Смешанный поток · ${task.load_mode === "bursty" ? "Рваная" : "Равномерная"} · Образцы ${task.generated_samples || 0}/${task.planned_samples || 0}, синтетические ${task.generated_synthetic || 0}/${task.total_files - (task.planned_samples || 0)}`
+      : `${task.mode || "uniform"} · ${size}${archive}`;
     const row = document.createElement("div");
     row.className = "task";
     row.innerHTML = `
       <div class="task-title">
         <strong>${safeID}</strong>
-        <span>${safeStatus} · ${task.mode || "uniform"} · ${size}${archive} · ${task.duration_minutes} мин</span>
+        <span>${safeStatus} · ${escapeHTML(details)} · ${task.duration_minutes} мин${task.failed_files ? ` · Ошибок: ${task.failed_files}` : ""}</span>
       </div>
       <div>
         <div class="progress"><div style="width:${percent}%"></div></div>
@@ -375,6 +431,9 @@ generationForm.addEventListener("submit", async (event) => {
       duration_minutes: payload.duration_minutes,
       mode: payload.mode,
       malicious_types: payload.malicious_types,
+      load_mode: payload.load_mode,
+      sample_percent: payload.sample_percent,
+      planned_samples: payload.mode === "mixed" ? Math.round(response.count * payload.sample_percent / 100) : 0,
       archive_depth: payload.archive_depth,
     });
     renderTasks();

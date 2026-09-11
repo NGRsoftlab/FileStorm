@@ -119,12 +119,26 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 
 	mode := req.EffectiveMode()
 	if !models.SupportedModes[mode] {
-		http.Error(w, "Unsupported mode. Supported: uniform, bursty, malicious", http.StatusBadRequest)
+		http.Error(w, "Unsupported mode. Supported: uniform, bursty, malicious, mixed", http.StatusBadRequest)
 		return
 	}
 
+	if mode == models.ModeMixed {
+		if req.SamplePercent < 0 || req.SamplePercent > 100 {
+			http.Error(w, "Sample percent must be between 0 and 100", http.StatusBadRequest)
+			return
+		}
+		if req.EffectiveLoadMode() != models.ModeUniform && req.EffectiveLoadMode() != models.ModeBursty {
+			http.Error(w, "Load mode must be uniform or bursty", http.StatusBadRequest)
+			return
+		}
+		if req.SizeMode != "" && req.SizeMode != "fixed" && req.SizeMode != "range" {
+			http.Error(w, "Size mode must be fixed or range", http.StatusBadRequest)
+			return
+		}
+	}
 	requestMinSize, requestMaxSize := req.EffectiveSizeRange()
-	if mode != models.ModeMalicious && (requestMinSize < minSize || requestMaxSize > maxSize || requestMinSize > requestMaxSize) {
+	if req.HasSyntheticFiles() && (requestMinSize < minSize || requestMaxSize > maxSize || requestMinSize > requestMaxSize) {
 		http.Error(w, fmt.Sprintf("Size must be between %g and %g MB, and min_size_mb must be <= max_size_mb", minSize, maxSize), http.StatusBadRequest)
 		return
 	}
@@ -135,13 +149,13 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fileTypes := req.EffectiveFileTypes()
-	if mode == models.ModeMalicious {
-		fileTypes = req.EffectiveMaliciousTypes()
-		if len(fileTypes) == 0 {
+	if req.HasSampleFiles() {
+		sampleTypes := req.EffectiveMaliciousTypes()
+		if len(sampleTypes) == 0 {
 			http.Error(w, "Не переданы malicious_types. Обновите страницу и выберите форматы во вкладке Malicious.", http.StatusBadRequest)
 			return
 		}
-		for _, maliciousType := range fileTypes {
+		for _, maliciousType := range sampleTypes {
 			if !models.SupportedMaliciousTypes[maliciousType] {
 				http.Error(w, fmt.Sprintf("Unsupported malicious format %q. Supported: doc, docm, docx, pdf, ppsx, ppt, pptm, pptx, rar, xls, xlsm, xlsx, zip", maliciousType), http.StatusBadRequest)
 				return
@@ -151,14 +165,14 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		req.MaliciousTypes = fileTypes
+		req.MaliciousTypes = sampleTypes
 	}
-	if len(fileTypes) == 0 {
+	if req.HasSyntheticFiles() && len(fileTypes) == 0 {
 		http.Error(w, "At least one file type is required", http.StatusBadRequest)
 		return
 	}
 
-	if mode != models.ModeMalicious {
+	if req.HasSyntheticFiles() {
 		for _, fileType := range fileTypes {
 			if !models.SupportedFileTypes[fileType] {
 				http.Error(w, "Unsupported file type. Supported: text, json, pdf, exe, binary, zip, zip_password", http.StatusBadRequest)

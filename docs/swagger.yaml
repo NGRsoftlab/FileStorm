@@ -28,6 +28,9 @@ definitions:
         items:
           type: string
         type: array
+      load_mode:
+        example: bursty
+        type: string
       malicious_types:
         example:
         - docx
@@ -47,9 +50,15 @@ definitions:
       rate_per_minute:
         example: 5
         type: integer
+      sample_percent:
+        example: 20
+        type: integer
       size_mb:
         example: 10
         type: number
+      size_mode:
+        example: range
+        type: string
     type: object
   models.BatchGenerateResponse:
     properties:
@@ -75,13 +84,21 @@ definitions:
         type: integer
       duration_minutes:
         type: integer
+      failed_files:
+        type: integer
       file_types:
         items:
           type: string
         type: array
       generated_files:
         type: integer
+      generated_samples:
+        type: integer
+      generated_synthetic:
+        type: integer
       id:
+        type: string
+      load_mode:
         type: string
       malicious_types:
         items:
@@ -93,6 +110,10 @@ definitions:
         type: number
       mode:
         type: string
+      planned_samples:
+        type: integer
+      sample_percent:
+        type: integer
       size_mb:
         type: number
       start_time:

@@ -46,6 +46,10 @@
               <small>Тестовые образцы из набора</small>
             </span>
           </label>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="mixed">
+            <span><strong>Смешанный поток</strong></span>
+          </label>
         </fieldset>
 
         <div class="settings-grid">
@@ -65,8 +69,8 @@
               </select>
             </label>
 
-            <fieldset class="type-chip-grid" data-mode-panel="bursty" hidden>
-              <legend>Типы файлов</legend>
+            <fieldset class="type-chip-grid" data-mode-panel="bursty mixed" data-mixed-source="synthetic" hidden>
+              <legend>Синтетические форматы</legend>
               <label class="type-chip">
                 <input type="checkbox" name="file_types" value="binary" checked>
                 <span>Binary</span>
@@ -97,7 +101,7 @@
               </label>
             </fieldset>
 
-            <fieldset class="type-chip-grid malicious-type-grid" data-mode-panel="malicious" hidden>
+            <fieldset class="type-chip-grid malicious-type-grid" data-mode-panel="malicious mixed" data-mixed-source="samples" hidden>
               <legend>Форматы образцов</legend>
               <label class="type-chip"><input type="checkbox" name="malicious_types" value="doc"><span>DOC</span></label>
               <label class="type-chip"><input type="checkbox" name="malicious_types" value="docm"><span>DOCM</span></label>
@@ -114,12 +118,20 @@
               <label class="type-chip"><input type="checkbox" name="malicious_types" value="zip"><span>ZIP</span></label>
             </fieldset>
 
-            <label data-mode-panel="uniform">
+            <label data-mode-panel="mixed" data-mixed-source="synthetic" hidden>
+              Размер синтетических файлов
+              <select name="size_mode">
+                <option value="fixed">Фиксированный</option>
+                <option value="range">Диапазон</option>
+              </select>
+            </label>
+
+            <label data-mode-panel="uniform mixed" data-mixed-source="synthetic" data-size-mode="fixed">
               Размер, MB
               <input name="size_mb" type="number" min="0.001" step="0.001" value="10" required>
             </label>
 
-            <div class="range-grid" data-mode-panel="bursty" hidden>
+            <div class="range-grid" data-mode-panel="bursty mixed" data-mixed-source="synthetic" data-size-mode="range" hidden>
               <label>
                 Мин. размер, MB
                 <input name="min_size_mb" type="number" min="0.001" step="0.001" value="0.1">
@@ -162,13 +174,28 @@
           <div class="settings-group">
             <div class="group-title">Поток</div>
 
+            <div class="mixed-controls" data-mode-panel="mixed" hidden>
+              <label>
+                Доля образцов, % файлов
+                <input name="sample_percent" type="number" min="0" max="100" step="1" value="20" required>
+              </label>
+              <label>
+                Характер нагрузки
+                <select name="load_mode">
+                  <option value="uniform">Равномерная</option>
+                  <option value="bursty">Рваная</option>
+                </select>
+              </label>
+              <div class="file-meta">Размер образцов: исходный</div>
+            </div>
+
             <label>
               Длительность, мин
               <input name="duration_minutes" type="number" min="1" step="1" value="10" required>
             </label>
 
             <label>
-              Файлов в минуту
+              <span id="rateLabel">Файлов в минуту</span>
               <input name="rate_per_minute" type="number" min="1" step="1" value="5" required>
             </label>
 
