@@ -24,7 +24,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.BatchGenerateRequest"
+                            "$ref": "#/definitions/models.BatchGenerateRequest"
                         }
                     }
                 ],
@@ -32,7 +32,7 @@
                     "200": {
                         "description": "Успешный запуск генерации",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.BatchGenerateResponse"
+                            "$ref": "#/definitions/models.BatchGenerateResponse"
                         }
                     },
                     "400": {
@@ -111,7 +111,7 @@
                     "200": {
                         "description": "Статус задачи",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.GenerationTask"
+                            "$ref": "#/definitions/models.GenerationTask"
                         }
                     },
                     "404": {
@@ -137,7 +137,7 @@
                     "200": {
                         "description": "Текущий путь",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.FileConfig"
+                            "$ref": "#/definitions/models.FileConfig"
                         }
                     },
                     "500": {
@@ -167,7 +167,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.SetOutputPathRequest"
+                            "$ref": "#/definitions/models.SetOutputPathRequest"
                         }
                     }
                 ],
@@ -175,7 +175,7 @@
                     "200": {
                         "description": "Обновлённый путь",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.FileConfig"
+                            "$ref": "#/definitions/models.FileConfig"
                         }
                     },
                     "400": {
@@ -215,7 +215,7 @@
         }
     },
     "definitions": {
-        "file-generator_internal_models.BatchGenerateRequest": {
+        "models.BatchGenerateRequest": {
             "type": "object",
             "properties": {
                 "archive_depth": {
@@ -225,6 +225,10 @@
                 "archive_password": {
                     "type": "string",
                     "example": "password"
+                },
+                "archive_password_mode": {
+                    "type": "string",
+                    "example": "static"
                 },
                 "count": {
                     "type": "integer"
@@ -251,6 +255,16 @@
                         "json"
                     ]
                 },
+                "malicious_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "docx",
+                        "pdf"
+                    ]
+                },
                 "max_size_mb": {
                     "type": "number",
                     "example": 100
@@ -273,7 +287,7 @@
                 }
             }
         },
-        "file-generator_internal_models.BatchGenerateResponse": {
+        "models.BatchGenerateResponse": {
             "type": "object",
             "properties": {
                 "count": {
@@ -293,7 +307,7 @@
                 }
             }
         },
-        "file-generator_internal_models.FileConfig": {
+        "models.FileConfig": {
             "type": "object",
             "properties": {
                 "output_path": {
@@ -301,7 +315,7 @@
                 }
             }
         },
-        "file-generator_internal_models.GenerationTask": {
+        "models.GenerationTask": {
             "type": "object",
             "properties": {
                 "archive_depth": {
@@ -321,6 +335,12 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "malicious_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "max_size_mb": {
                     "type": "number"
@@ -346,7 +366,7 @@
                 }
             }
         },
-        "file-generator_internal_models.SetOutputPathRequest": {
+        "models.SetOutputPathRequest": {
             "type": "object",
             "required": [
                 "path"

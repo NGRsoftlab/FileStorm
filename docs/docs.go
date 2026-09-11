@@ -35,7 +35,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.BatchGenerateRequest"
+                            "$ref": "#/definitions/models.BatchGenerateRequest"
                         }
                     }
                 ],
@@ -43,7 +43,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Успешный запуск генерации",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.BatchGenerateResponse"
+                            "$ref": "#/definitions/models.BatchGenerateResponse"
                         }
                     },
                     "400": {
@@ -122,7 +122,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Статус задачи",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.GenerationTask"
+                            "$ref": "#/definitions/models.GenerationTask"
                         }
                     },
                     "404": {
@@ -148,7 +148,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Текущий путь",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.FileConfig"
+                            "$ref": "#/definitions/models.FileConfig"
                         }
                     },
                     "500": {
@@ -178,7 +178,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.SetOutputPathRequest"
+                            "$ref": "#/definitions/models.SetOutputPathRequest"
                         }
                     }
                 ],
@@ -186,7 +186,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Обновлённый путь",
                         "schema": {
-                            "$ref": "#/definitions/file-generator_internal_models.FileConfig"
+                            "$ref": "#/definitions/models.FileConfig"
                         }
                     },
                     "400": {
@@ -226,7 +226,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "file-generator_internal_models.BatchGenerateRequest": {
+        "models.BatchGenerateRequest": {
             "type": "object",
             "properties": {
                 "archive_depth": {
@@ -236,6 +236,10 @@ const docTemplate = `{
                 "archive_password": {
                     "type": "string",
                     "example": "password"
+                },
+                "archive_password_mode": {
+                    "type": "string",
+                    "example": "static"
                 },
                 "count": {
                     "type": "integer"
@@ -262,6 +266,16 @@ const docTemplate = `{
                         "json"
                     ]
                 },
+                "malicious_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "docx",
+                        "pdf"
+                    ]
+                },
                 "max_size_mb": {
                     "type": "number",
                     "example": 100
@@ -284,7 +298,7 @@ const docTemplate = `{
                 }
             }
         },
-        "file-generator_internal_models.BatchGenerateResponse": {
+        "models.BatchGenerateResponse": {
             "type": "object",
             "properties": {
                 "count": {
@@ -304,7 +318,7 @@ const docTemplate = `{
                 }
             }
         },
-        "file-generator_internal_models.FileConfig": {
+        "models.FileConfig": {
             "type": "object",
             "properties": {
                 "output_path": {
@@ -312,7 +326,7 @@ const docTemplate = `{
                 }
             }
         },
-        "file-generator_internal_models.GenerationTask": {
+        "models.GenerationTask": {
             "type": "object",
             "properties": {
                 "archive_depth": {
@@ -332,6 +346,12 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "malicious_types": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "max_size_mb": {
                     "type": "number"
@@ -357,7 +377,7 @@ const docTemplate = `{
                 }
             }
         },
-        "file-generator_internal_models.SetOutputPathRequest": {
+        "models.SetOutputPathRequest": {
             "type": "object",
             "required": [
                 "path"

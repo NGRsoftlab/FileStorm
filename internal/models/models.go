@@ -1,24 +1,56 @@
 package models
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 var SupportedFileTypes = map[string]bool{
 	"binary":       true,
 	"text":         true,
 	"json":         true,
 	"pdf":          true,
+	"exe":          true,
 	"zip":          true,
 	"zip_password": true,
 }
 
+var SupportedMaliciousTypes = map[string]bool{
+	"doc":  true,
+	"docm": true,
+	"docx": true,
+	"pdf":  true,
+	"ppsx": true,
+	"ppt":  true,
+	"pptm": true,
+	"pptx": true,
+	"rar":  true,
+	"xls":  true,
+	"xlsm": true,
+	"xlsx": true,
+	"zip":  true,
+}
+
 const (
-	ModeUniform = "uniform"
-	ModeBursty  = "bursty"
+	ModeUniform   = "uniform"
+	ModeBursty    = "bursty"
+	ModeMalicious = "malicious"
+)
+
+const (
+	ArchivePasswordModeStatic  = "static"
+	ArchivePasswordModeDynamic = "dynamic"
 )
 
 var SupportedModes = map[string]bool{
-	ModeUniform: true,
-	ModeBursty:  true,
+	ModeUniform:   true,
+	ModeBursty:    true,
+	ModeMalicious: true,
+}
+
+var SupportedArchivePasswordModes = map[string]bool{
+	ArchivePasswordModeStatic:  true,
+	ArchivePasswordModeDynamic: true,
 }
 
 func (r BatchGenerateRequest) EffectiveMode() string {
@@ -36,6 +68,26 @@ func (r BatchGenerateRequest) EffectiveFileTypes() []string {
 		return []string{r.FileType}
 	}
 	return nil
+}
+
+func (r BatchGenerateRequest) EffectiveMaliciousTypes() []string {
+	values := r.MaliciousTypes
+	if values == nil {
+		values = r.FileTypes
+		if values == nil && r.FileType != "" && r.FileType != "binary" {
+			values = []string{r.FileType}
+		}
+	}
+	result := make([]string, 0, len(values))
+	seen := make(map[string]bool)
+	for _, value := range values {
+		value = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value)), ".")
+		if value != "" && !seen[value] {
+			result = append(result, value)
+			seen[value] = true
+		}
+	}
+	return result
 }
 
 func (r BatchGenerateRequest) EffectiveSizeRange() (float64, float64) {
@@ -86,22 +138,25 @@ type GenerationTask struct {
 	Mode            string    `json:"mode"`
 	FileTypes       []string  `json:"file_types,omitempty"`
 	ArchiveDepth    int       `json:"archive_depth,omitempty"`
+	MaliciousTypes  []string  `json:"malicious_types,omitempty"`
 }
 
 // BatchGenerateRequest параметры для пакетной генерации файлов
 type BatchGenerateRequest struct {
-	SizeMB          float64  `json:"size_mb" example:"10"`
-	MinSizeMB       float64  `json:"min_size_mb,omitempty" example:"0.1"`
-	MaxSizeMB       float64  `json:"max_size_mb,omitempty" example:"100"`
-	DurationMinutes int      `json:"duration_minutes" example:"30"`
-	DurationHours   float64  `json:"duration_hours,omitempty" example:"2.0"`
-	RatePerMinute   int      `json:"rate_per_minute" example:"5"`
-	FileType        string   `json:"file_type" example:"binary"`
-	FileTypes       []string `json:"file_types,omitempty" example:"binary,json"`
-	Mode            string   `json:"mode,omitempty" example:"uniform"`
-	ArchiveDepth    int      `json:"archive_depth,omitempty" example:"1"`
-	ArchivePassword string   `json:"archive_password,omitempty" example:"password"`
-	Count           int      `json:"count,omitempty"`
+	SizeMB              float64  `json:"size_mb" example:"10"`
+	MinSizeMB           float64  `json:"min_size_mb,omitempty" example:"0.1"`
+	MaxSizeMB           float64  `json:"max_size_mb,omitempty" example:"100"`
+	DurationMinutes     int      `json:"duration_minutes" example:"30"`
+	DurationHours       float64  `json:"duration_hours,omitempty" example:"2.0"`
+	RatePerMinute       int      `json:"rate_per_minute" example:"5"`
+	FileType            string   `json:"file_type" example:"binary"`
+	FileTypes           []string `json:"file_types,omitempty" example:"binary,json"`
+	MaliciousTypes      []string `json:"malicious_types,omitempty" example:"docx,pdf"`
+	Mode                string   `json:"mode,omitempty" example:"uniform"`
+	ArchiveDepth        int      `json:"archive_depth,omitempty" example:"1"`
+	ArchivePassword     string   `json:"archive_password,omitempty" example:"password"`
+	ArchivePasswordMode string   `json:"archive_password_mode,omitempty" example:"static"`
+	Count               int      `json:"count,omitempty"`
 }
 
 // BatchGenerateResponse ответ после пакетной генерации

@@ -119,12 +119,12 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 
 	mode := req.EffectiveMode()
 	if !models.SupportedModes[mode] {
-		http.Error(w, "Unsupported mode. Supported: uniform, bursty", http.StatusBadRequest)
+		http.Error(w, "Unsupported mode. Supported: uniform, bursty, malicious", http.StatusBadRequest)
 		return
 	}
 
 	requestMinSize, requestMaxSize := req.EffectiveSizeRange()
-	if requestMinSize < minSize || requestMaxSize > maxSize || requestMinSize > requestMaxSize {
+	if mode != models.ModeMalicious && (requestMinSize < minSize || requestMaxSize > maxSize || requestMinSize > requestMaxSize) {
 		http.Error(w, fmt.Sprintf("Size must be between %g and %g MB, and min_size_mb must be <= max_size_mb", minSize, maxSize), http.StatusBadRequest)
 		return
 	}
@@ -135,31 +135,60 @@ func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fileTypes := req.EffectiveFileTypes()
+	if mode == models.ModeMalicious {
+		fileTypes = req.EffectiveMaliciousTypes()
+		if len(fileTypes) == 0 {
+			http.Error(w, "Не переданы malicious_types. Обновите страницу и выберите форматы во вкладке Malicious.", http.StatusBadRequest)
+			return
+		}
+		for _, maliciousType := range fileTypes {
+			if !models.SupportedMaliciousTypes[maliciousType] {
+				http.Error(w, fmt.Sprintf("Unsupported malicious format %q. Supported: doc, docm, docx, pdf, ppsx, ppt, pptm, pptx, rar, xls, xlsm, xlsx, zip", maliciousType), http.StatusBadRequest)
+				return
+			}
+			if !h.generator.HasMaliciousSamples(maliciousType) {
+				http.Error(w, fmt.Sprintf("No malicious samples available for format %s", maliciousType), http.StatusBadRequest)
+				return
+			}
+		}
+		req.MaliciousTypes = fileTypes
+	}
 	if len(fileTypes) == 0 {
 		http.Error(w, "At least one file type is required", http.StatusBadRequest)
 		return
 	}
 
-	for _, fileType := range fileTypes {
-		if !models.SupportedFileTypes[fileType] {
-			http.Error(w, "Unsupported file type. Supported: text, json, pdf, binary, zip, zip_password", http.StatusBadRequest)
-			return
+	if mode != models.ModeMalicious {
+		for _, fileType := range fileTypes {
+			if !models.SupportedFileTypes[fileType] {
+				http.Error(w, "Unsupported file type. Supported: text, json, pdf, exe, binary, zip, zip_password", http.StatusBadRequest)
+				return
+			}
 		}
-	}
 
-	if requestContainsArchive(fileTypes) {
-		if req.ArchiveDepth == 0 {
-			req.ArchiveDepth = 1
+		if requestContainsArchive(fileTypes) {
+			if req.ArchiveDepth == 0 {
+				req.ArchiveDepth = 1
+			}
+			if req.ArchiveDepth < 1 || req.ArchiveDepth > 5 {
+				http.Error(w, "Archive depth must be between 1 and 5", http.StatusBadRequest)
+				return
+			}
 		}
-		if req.ArchiveDepth < 1 || req.ArchiveDepth > 5 {
-			http.Error(w, "Archive depth must be between 1 and 5", http.StatusBadRequest)
-			return
-		}
-	}
 
-	if requestContainsPasswordArchive(fileTypes) && req.ArchivePassword == "" {
-		http.Error(w, "Archive password is required for password-protected ZIP files", http.StatusBadRequest)
-		return
+		if requestContainsPasswordArchive(fileTypes) {
+			if req.ArchivePasswordMode == "" {
+				req.ArchivePasswordMode = models.ArchivePasswordModeStatic
+			}
+			if !models.SupportedArchivePasswordModes[req.ArchivePasswordMode] {
+				http.Error(w, "Archive password mode must be static or dynamic", http.StatusBadRequest)
+				return
+			}
+			if req.ArchivePasswordMode == models.ArchivePasswordModeStatic && req.ArchivePassword == "" {
+				http.Error(w, "Archive password is required for static password-protected ZIP files", http.StatusBadRequest)
+				return
+			}
+		}
 	}
 
 	if mode == models.ModeUniform && len(fileTypes) > 1 {

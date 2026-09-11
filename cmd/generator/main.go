@@ -3,6 +3,8 @@ package main
 import (
 	"file-generator/internal/api"
 	"file-generator/internal/config"
+	"file-generator/web"
+	"flag"
 	"log"
 	"net/http"
 
@@ -14,9 +16,11 @@ import (
 )
 
 func main() {
+	configPath := flag.String("config", "configs/config.yaml", "Configuration file")
+	flag.Parse()
 	log.Println("Loading configuration...")
 	// Теперь LoadConfig возвращает ConfigService, а не просто Config
-	configService, err := config.LoadConfig("configs/config.yaml")
+	configService, err := config.LoadConfig(*configPath)
 	if err != nil {
 		log.Fatal("Failed to load config:", err)
 	}
@@ -47,7 +51,7 @@ func main() {
 
 	// Swagger UI
 	r.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
-	r.PathPrefix("/").Handler(http.FileServer(http.Dir("web")))
+	r.PathPrefix("/").Handler(web.Handler())
 
 	log.Printf("Starting server on port %s...", serverPort)
 

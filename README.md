@@ -1,11 +1,16 @@
 # File Generator
 
-Веб-приложение и HTTP API для генерации файлов заданного типа, размера и скорости. Поддерживаются `binary`, `text`, `json`, `pdf`, обычные ZIP-архивы и ZIP-архивы с паролем.
+Веб-приложение и HTTP API для генерации файлов заданного типа, размера и скорости. Поддерживаются `binary`, `text`, `json`, валидные PDF-файлы, синтетические PE-файлы `.exe`, обычные ZIP-архивы и ZIP-архивы с паролем.
+
+Сгенерированные PDF дополнительно проверяются библиотекой `pdfcpu`. Повреждённый документ не считается успешно созданным.
 
 Режимы генерации:
 
 - `uniform` - равномерная нагрузка, один тип файла и один размер.
 - `bursty` - рваная нагрузка, случайный интервал между файлами, несколько типов файлов и случайный размер из заданного диапазона.
+- `malicious` - нагрузка тестовыми образцами из `configs/malicious`, сгруппированными по расширению. Содержимое образцов не изменяется, меняется только имя файла.
+
+В режиме `malicious` доступны форматы `doc`, `docm`, `docx`, `pdf`, `ppsx`, `ppt`, `pptm`, `pptx`, `rar`, `xls`, `xlsm`, `xlsx` и `zip`. Имя создаваемого файла имеет вид `malicious_<исходное_имя>_<дата-время>_<номер>.<расширение>`.
 
 ## Требования
 
@@ -52,6 +57,10 @@ go run ./cmd/generator
 
 ## Docker
 
+UI встроен в Go-бинарник и обновляется вместе с API. После изменения исходников необходимо пересобрать образ и пересоздать контейнер; `docker restart` оставляет старый образ. Заголовок ответа `X-File-Generator-UI` позволяет проверить версию встроенного интерфейса. JavaScript и CSS получают адреса с хешем содержимого.
+
+В режиме Malicious передавайте `malicious_types`, например `["pdf", "doc"]`. Поля `file_type: "binary"` недостаточно для восстановления выбранных образцов. Поддерживаются также старые `file_types` и `file_type` с допустимыми расширениями; явный пустой `malicious_types` означает отсутствие выбора.
+
 ```bash
 docker build -t file-generator .
 sudo mkdir -p /app/multicheck/storage/input
@@ -85,7 +94,7 @@ curl -X POST http://localhost:8080/api/v1/batch-generate \
   -H "Content-Type: application/json" \
   -d '{
     "mode": "bursty",
-    "file_types": ["binary", "json", "pdf", "zip"],
+    "file_types": ["binary", "json", "pdf", "exe", "zip"],
     "min_size_mb": 0.1,
     "max_size_mb": 20,
     "archive_depth": 3,
@@ -105,10 +114,44 @@ curl -X POST http://localhost:8080/api/v1/batch-generate \
     "size_mb": 0.5,
     "archive_depth": 5,
     "archive_password": "password",
+    "archive_password_mode": "static",
     "duration_minutes": 15,
     "rate_per_minute": 4
   }'
 ```
+
+Запуск генерации архивов со случайным паролем из списка:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "uniform",
+    "file_type": "zip_password",
+    "size_mb": 0.5,
+    "archive_depth": 3,
+    "archive_password_mode": "dynamic",
+    "duration_minutes": 15,
+    "rate_per_minute": 4
+  }'
+```
+
+В динамическом режиме пароль случайно выбирается из `configs/passwords.txt` и добавляется в имя архива перед порядковым номером. Например: `file_178..._password_000001.zip`.
+
+Запуск нагрузки тестовыми malicious-образцами:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/batch-generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "malicious",
+    "malicious_types": ["docx", "pdf", "xlsx"],
+    "duration_minutes": 15,
+    "rate_per_minute": 4
+  }'
+```
+
+Образцы хранятся в `configs/malicious/<формат>`. При создании выбирается случайный образец из выбранного формата, его содержимое копируется без изменений, а имя получает вид `malicious_<исходное_имя>_<дата-время>_<номер>.<расширение>`.
 
 Проверка статуса:
 

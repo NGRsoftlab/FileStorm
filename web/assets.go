@@ -1,0 +1,32 @@
+package web
+
+import (
+	"crypto/sha256"
+	"embed"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+//go:embed index.html app.js styles.css
+var assets embed.FS
+
+// Handler keeps the frontend and API in the same build, including in Docker.
+func Handler() http.Handler {
+	html, _ := assets.ReadFile("index.html")
+	js, _ := assets.ReadFile("app.js")
+	css, _ := assets.ReadFile("styles.css")
+	version := fmt.Sprintf("%x", sha256.Sum256(append(js, css...)))[:16]
+	page := strings.ReplaceAll(string(html), "v=20260910", "v="+version)
+	files := http.FileServer(http.FS(assets))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-File-Generator-UI", version)
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			fmt.Fprint(w, page)
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
+}

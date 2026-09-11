@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>File Generator</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=20260910">
 </head>
 <body>
   <header class="app-header">
@@ -39,6 +39,13 @@
               <small>Случайный формат и размер</small>
             </span>
           </label>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="malicious">
+            <span>
+              <strong>Malicious</strong>
+              <small>Тестовые образцы из набора</small>
+            </span>
+          </label>
         </fieldset>
 
         <div class="settings-grid">
@@ -52,6 +59,7 @@
                 <option value="text">Text</option>
                 <option value="json">JSON</option>
                 <option value="pdf">PDF</option>
+                <option value="exe">EXE</option>
                 <option value="zip">ZIP</option>
                 <option value="zip_password">ZIP + пароль</option>
               </select>
@@ -76,6 +84,10 @@
                 <span>PDF</span>
               </label>
               <label class="type-chip">
+                <input type="checkbox" name="file_types" value="exe">
+                <span>EXE</span>
+              </label>
+              <label class="type-chip">
                 <input type="checkbox" name="file_types" value="zip">
                 <span>ZIP</span>
               </label>
@@ -83,6 +95,23 @@
                 <input type="checkbox" name="file_types" value="zip_password">
                 <span>ZIP + пароль</span>
               </label>
+            </fieldset>
+
+            <fieldset class="type-chip-grid malicious-type-grid" data-mode-panel="malicious" hidden>
+              <legend>Форматы образцов</legend>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="doc"><span>DOC</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="docm"><span>DOCM</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="docx"><span>DOCX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="pdf"><span>PDF</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="ppsx"><span>PPSX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="ppt"><span>PPT</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="pptm"><span>PPTM</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="pptx"><span>PPTX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="rar"><span>RAR</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="xls"><span>XLS</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="xlsm"><span>XLSM</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="xlsx"><span>XLSX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="zip"><span>ZIP</span></label>
             </fieldset>
 
             <label data-mode-panel="uniform">
@@ -114,9 +143,19 @@
                 </select>
               </label>
               <label id="archivePasswordRow" hidden>
+                Режим пароля
+                <select name="archive_password_mode">
+                  <option value="static">Статичный пароль</option>
+                  <option value="dynamic">Случайный пароль из списка</option>
+                </select>
+              </label>
+              <label id="archiveStaticPasswordRow" hidden>
                 Пароль архива
                 <input name="archive_password" type="text" value="password">
               </label>
+              <div class="archive-password-hint" id="archiveDynamicPasswordHint" hidden>
+                Пароль берётся случайно из списка и добавляется в имя файла перед номером.
+              </div>
             </div>
           </div>
 
@@ -187,6 +226,6 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=20260910"></script>
 </body>
 </html>

@@ -1,11 +1,14 @@
 definitions:
-  file-generator_internal_models.BatchGenerateRequest:
+  models.BatchGenerateRequest:
     properties:
       archive_depth:
         example: 1
         type: integer
       archive_password:
         example: password
+        type: string
+      archive_password_mode:
+        example: static
         type: string
       count:
         type: integer
@@ -25,6 +28,13 @@ definitions:
         items:
           type: string
         type: array
+      malicious_types:
+        example:
+        - docx
+        - pdf
+        items:
+          type: string
+        type: array
       max_size_mb:
         example: 100
         type: number
@@ -41,7 +51,7 @@ definitions:
         example: 10
         type: number
     type: object
-  file-generator_internal_models.BatchGenerateResponse:
+  models.BatchGenerateResponse:
     properties:
       count:
         type: integer
@@ -54,12 +64,12 @@ definitions:
       task_id:
         type: string
     type: object
-  file-generator_internal_models.FileConfig:
+  models.FileConfig:
     properties:
       output_path:
         type: string
     type: object
-  file-generator_internal_models.GenerationTask:
+  models.GenerationTask:
     properties:
       archive_depth:
         type: integer
@@ -73,6 +83,10 @@ definitions:
         type: integer
       id:
         type: string
+      malicious_types:
+        items:
+          type: string
+        type: array
       max_size_mb:
         type: number
       min_size_mb:
@@ -89,7 +103,7 @@ definitions:
       total_files:
         type: integer
     type: object
-  file-generator_internal_models.SetOutputPathRequest:
+  models.SetOutputPathRequest:
     properties:
       path:
         type: string
@@ -110,14 +124,14 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/file-generator_internal_models.BatchGenerateRequest'
+          $ref: '#/definitions/models.BatchGenerateRequest'
       produces:
       - application/json
       responses:
         "200":
           description: Успешный запуск генерации
           schema:
-            $ref: '#/definitions/file-generator_internal_models.BatchGenerateResponse'
+            $ref: '#/definitions/models.BatchGenerateResponse'
         "400":
           description: Ошибка валидации параметров
           schema:
@@ -169,7 +183,7 @@ paths:
         "200":
           description: Статус задачи
           schema:
-            $ref: '#/definitions/file-generator_internal_models.GenerationTask'
+            $ref: '#/definitions/models.GenerationTask'
         "404":
           description: Задача не найдена
           schema:
@@ -186,7 +200,7 @@ paths:
         "200":
           description: Текущий путь
           schema:
-            $ref: '#/definitions/file-generator_internal_models.FileConfig'
+            $ref: '#/definitions/models.FileConfig'
         "500":
           description: Ошибка сервера
           schema:
@@ -205,14 +219,14 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/file-generator_internal_models.SetOutputPathRequest'
+          $ref: '#/definitions/models.SetOutputPathRequest'
       produces:
       - application/json
       responses:
         "200":
           description: Обновлённый путь
           schema:
-            $ref: '#/definitions/file-generator_internal_models.FileConfig'
+            $ref: '#/definitions/models.FileConfig'
         "400":
           description: Некорректный запрос
           schema:
