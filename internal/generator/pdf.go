@@ -36,7 +36,7 @@ func buildPDFParts(payloadSize int64) (prefix, suffix []byte) {
 	fmt.Fprintf(&objects, "4 0 obj\n<< /Length %d >>\nstream\n", payloadSize)
 
 	prefix = append(append([]byte{}, header...), objects.Bytes()...)
-	endStream := []byte("endstream\nendobj\n")
+	endStream := []byte("\nendstream\nendobj\n")
 	xrefOffset := int64(len(prefix)) + payloadSize + int64(len(endStream))
 
 	var tail bytes.Buffer
@@ -46,7 +46,8 @@ func buildPDFParts(payloadSize int64) (prefix, suffix []byte) {
 	for i := 1; i < len(offsets); i++ {
 		fmt.Fprintf(&tail, "%010d 00000 n \n", offsets[i])
 	}
-	fmt.Fprintf(&tail, "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n%d\n%%EOF\n", xrefOffset)
+	fmt.Fprintf(&tail, "trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n%d\n", xrefOffset)
+	tail.WriteString("%%EOF\n")
 	return prefix, tail.Bytes()
 }
 

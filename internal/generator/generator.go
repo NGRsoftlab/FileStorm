@@ -515,11 +515,18 @@ func (g *Generator) randomPasswordFromList(rng *rand.Rand) string {
 }
 
 func (g *Generator) GeneratePDFFile(filename string, sizeMB float64) error {
-	if err := g.ensureOutputPath(); err != nil {
+	outputPath := g.getOutputPath()
+	if err := os.MkdirAll(outputPath, 0755); err != nil {
 		return err
 	}
 
-	filePath := filepath.Join(g.getOutputPath(), filename)
+	// Stage on the same filesystem; publish only a closed, validated PDF.
+	stagingDir, err := os.MkdirTemp(outputPath, ".pdf-staging-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stagingDir)
+	filePath := filepath.Join(stagingDir, "document.part")
 	file, err := os.Create(filePath)
 	if err != nil {
 		return err
@@ -541,11 +548,12 @@ func (g *Generator) GeneratePDFFile(filename string, sizeMB float64) error {
 		return err
 	}
 
-	if err := api.ValidateFile(filePath, model.NewDefaultConfiguration()); err != nil {
-		_ = os.Remove(filePath)
+	conf := model.NewDefaultConfiguration()
+	conf.ValidationMode = model.ValidationStrict
+	if err := api.ValidateFile(filePath, conf); err != nil {
 		return fmt.Errorf("generated PDF failed pdfcpu validation: %w", err)
 	}
-	return nil
+	return os.Rename(filePath, filepath.Join(outputPath, filename))
 }
 
 // CancelGeneration отменяет задачу по ID
