@@ -9,7 +9,16 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "contact": {},
+        "termsOfService": "http://swagger.io/terms/",
+        "contact": {
+            "name": "API Support",
+            "url": "http://www.swagger.io/support",
+            "email": "support@example.com"
+        },
+        "license": {
+            "name": "Apache 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
+        },
         "version": "{{.Version}}"
     },
     "host": "{{.Host}}",
@@ -223,9 +232,86 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/api/v1/tasks": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Generation"
+                ],
+                "summary": "Список задач текущего процесса сервера",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.GenerationTask"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/version": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Версия текущей сборки",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/buildinfo.Info"
+                        }
+                    }
+                }
+            }
+        },
+        "/monitoring/machine": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Метрики машины за последний час",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/monitor.History"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
+        "buildinfo.Info": {
+            "type": "object",
+            "properties": {
+                "built_at": {
+                    "type": "string"
+                },
+                "commit": {
+                    "type": "string"
+                },
+                "modified": {
+                    "type": "boolean"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "models.BatchGenerateRequest": {
             "type": "object",
             "properties": {
@@ -356,6 +442,15 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "finished_at": {
+                    "type": "string"
+                },
+                "format_counts": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
                 "generated_files": {
                     "type": "integer"
                 },
@@ -366,6 +461,9 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "id": {
+                    "type": "string"
+                },
+                "last_error": {
                     "type": "string"
                 },
                 "load_mode": {
@@ -389,7 +487,13 @@ const docTemplate = `{
                 "planned_samples": {
                     "type": "integer"
                 },
+                "rate_per_minute": {
+                    "type": "integer"
+                },
                 "sample_percent": {
+                    "type": "integer"
+                },
+                "scheduled_files": {
                     "type": "integer"
                 },
                 "size_mb": {
@@ -417,18 +521,97 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "monitor.History": {
+            "type": "object",
+            "properties": {
+                "interval_seconds": {
+                    "type": "integer"
+                },
+                "samples": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/monitor.Sample"
+                    }
+                },
+                "scope": {
+                    "type": "string"
+                }
+            }
+        },
+        "monitor.Sample": {
+            "type": "object",
+            "properties": {
+                "cpu": {
+                    "type": "number"
+                },
+                "device": {
+                    "type": "string"
+                },
+                "files_per_minute": {
+                    "type": "number"
+                },
+                "free_gb": {
+                    "type": "number"
+                },
+                "free_percent": {
+                    "type": "number"
+                },
+                "generated_mb": {
+                    "type": "number"
+                },
+                "issues": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "memory_available": {
+                    "type": "number"
+                },
+                "memory_used": {
+                    "type": "number"
+                },
+                "output_path": {
+                    "type": "string"
+                },
+                "process_memory": {
+                    "type": "number"
+                },
+                "queue": {
+                    "type": "number"
+                },
+                "read_mb": {
+                    "type": "number"
+                },
+                "read_ms": {
+                    "type": "number"
+                },
+                "target": {
+                    "type": "number"
+                },
+                "time": {
+                    "type": "string"
+                },
+                "write_mb": {
+                    "type": "number"
+                },
+                "write_ms": {
+                    "type": "number"
+                }
+            }
         }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
-	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Version:          "1.0.0",
+	Host:             "localhost:8080",
+	BasePath:         "/api/v1",
+	Schemes:          []string{"http"},
+	Title:            "File Generator API",
+	Description:      "API для управления генерацией файлов",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

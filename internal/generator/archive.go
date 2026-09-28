@@ -37,7 +37,11 @@ func (g *Generator) GenerateArchiveFile(filename string, sizeMB float64, depth i
 	}
 
 	filePath := filepath.Join(g.getOutputPath(), filename)
-	return os.WriteFile(filePath, content, 0644)
+	if err := os.WriteFile(filePath, content, 0644); err != nil {
+		return err
+	}
+	g.recordFile(int64(len(content)))
+	return nil
 }
 
 func buildNestedArchive(sizeMB float64, depth int, password string) ([]byte, error) {

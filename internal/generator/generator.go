@@ -10,6 +10,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,8 @@ type Generator struct {
 	tasks          map[string]*models.GenerationTask // явно указываем пакет
 	cancelChans    map[string]chan struct{}          // каналы для отмены
 	mu             sync.RWMutex
+	completedFiles uint64
+	completedBytes uint64
 }
 
 func (g *Generator) ensureOutputPath() error {
@@ -110,7 +113,7 @@ func (g *Generator) GenerateFile(filename string, sizeMB float64) error {
 	}
 
 	log.Printf("Successfully wrote %d bytes to %s", sizeBytes, filePath)
-	return nil
+	return g.finishFile(file)
 }
 
 func (g *Generator) ListFiles() ([]FileInfo, error) {
@@ -196,7 +199,10 @@ func (g *Generator) GenerateTextFile(filename string, sizeMB float64) error {
 	}
 
 	log.Printf("Successfully wrote %d bytes to text file %s", written, filePath)
-	return nil
+	if err := writer.Flush(); err != nil {
+		return err
+	}
+	return g.finishFile(file)
 }
 
 func (g *Generator) GenerateJSONFile(filename string, sizeMB float64) error {
@@ -234,12 +240,14 @@ func (g *Generator) GenerateJSONFile(filename string, sizeMB float64) error {
 			return err
 		}
 		written += int64(len(jsonData))
-		file.WriteString("\n")
+		if _, err := file.WriteString("\n"); err != nil {
+			return err
+		}
 		written++
 	}
 
 	log.Printf("Successfully wrote %d bytes to JSON file %s", written, filePath)
-	return nil
+	return g.finishFile(file)
 }
 
 func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string, error) {
@@ -277,6 +285,8 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 		LoadMode:        req.EffectiveLoadMode(),
 		SamplePercent:   req.SamplePercent,
 		PlannedSamples:  req.SampleCount(),
+		RatePerMinute:   req.RatePerMinute,
+		FormatCounts:    make(map[string]int),
 	}
 
 	g.mu.Lock()
@@ -309,12 +319,13 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 						return
 					default:
 						var err error
+						var fileType string
 						fileNumber := int64(item.number)
 						if item.sample {
-							fileType := chooseFileType(req.EffectiveMaliciousTypes(), rng)
+							fileType = chooseFileType(req.EffectiveMaliciousTypes(), rng)
 							_, err = g.generateMaliciousFile(fileType, fileNumber, rng)
 						} else {
-							fileType := chooseFileType(fileTypes, rng)
+							fileType = chooseFileType(fileTypes, rng)
 							sizeMB := chooseSizeMB(minSizeMB, maxSizeMB, rng)
 							archivePassword := ""
 							if fileType == "zip_password" {
@@ -326,8 +337,10 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 						g.mu.Lock()
 						if err != nil {
 							task.Failed++
+							task.LastError = err.Error()
 						} else {
 							task.Generated++
+							task.FormatCounts[fileType]++
 							if item.sample {
 								task.GeneratedSamples++
 							} else {
@@ -369,6 +382,9 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 				}
 				select {
 				case taskCh <- job{number: i + 1, sample: sample}:
+					g.mu.Lock()
+					task.Scheduled++
+					g.mu.Unlock()
 				case <-cancelChan:
 					cancelled = true
 					break schedule
@@ -395,6 +411,8 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 			task.Status = "failed"
 		}
 		generated := task.Generated
+		finished := time.Now()
+		task.FinishedAt = &finished
 		g.mu.Unlock()
 
 		log.Printf("[INFO] Task %s finished: %d/%d files generated", taskID, generated, totalFiles)
@@ -553,19 +571,32 @@ func (g *Generator) GeneratePDFFile(filename string, sizeMB float64) error {
 	if err := api.ValidateFile(filePath, conf); err != nil {
 		return fmt.Errorf("generated PDF failed pdfcpu validation: %w", err)
 	}
-	return os.Rename(filePath, filepath.Join(outputPath, filename))
+	if err := os.Rename(filePath, filepath.Join(outputPath, filename)); err != nil {
+		return err
+	}
+	g.recordFile(int64(len(prefix)+len(suffix)) + payloadSize)
+	return nil
 }
 
 // CancelGeneration отменяет задачу по ID
 func (g *Generator) CancelGeneration(taskID string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if task, exists := g.tasks[taskID]; exists {
+		if task.Status == "cancelling" || task.Status == "cancelled" {
+			return nil
+		}
+		if task.Status != "running" {
+			return fmt.Errorf("task %s is already finished", taskID)
+		}
+	}
 	cancelChan, exists := g.cancelChans[taskID]
 	if !exists {
 		return fmt.Errorf("task %s not found", taskID)
 	}
 
 	close(cancelChan)
+	g.tasks[taskID].Status = "cancelling"
 	delete(g.cancelChans, taskID)
 	return nil
 }
@@ -579,8 +610,34 @@ func (g *Generator) GetTaskStatus(taskID string) (*models.GenerationTask, error)
 	if !exists {
 		return nil, fmt.Errorf("task %s not found", taskID)
 	}
-	taskCopy := *task
+	taskCopy := cloneTask(task)
 	return &taskCopy, nil
+}
+
+func cloneTask(task *models.GenerationTask) models.GenerationTask {
+	copy := *task
+	copy.FileTypes = append([]string(nil), task.FileTypes...)
+	copy.MaliciousTypes = append([]string(nil), task.MaliciousTypes...)
+	copy.FormatCounts = make(map[string]int, len(task.FormatCounts))
+	for key, count := range task.FormatCounts {
+		copy.FormatCounts[key] = count
+	}
+	if task.FinishedAt != nil {
+		finished := *task.FinishedAt
+		copy.FinishedAt = &finished
+	}
+	return copy
+}
+
+func (g *Generator) ListTasks() []models.GenerationTask {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	tasks := make([]models.GenerationTask, 0, len(g.tasks))
+	for _, task := range g.tasks {
+		tasks = append(tasks, cloneTask(task))
+	}
+	sort.Slice(tasks, func(i, j int) bool { return tasks[i].StartTime.After(tasks[j].StartTime) })
+	return tasks
 }
 
 // Вспомогательный метод для генерации имени файла с учётом типа и порядкового номера

@@ -98,5 +98,5 @@ func (g *Generator) copyMaliciousSample(sourcePath, filename string) error {
 	if _, err := io.Copy(destination, source); err != nil {
 		return fmt.Errorf("copy sample: %w", err)
 	}
-	return nil
+	return g.finishFile(destination)
 }

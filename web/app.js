@@ -38,6 +38,8 @@ function escapeHTML(value) {
 
 async function request(path, options = {}) {
   const response = await fetch(`${api}${path}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
   });
@@ -256,91 +258,172 @@ function validatePayload(payload) {
   }
 }
 
-function taskPercent(task) {
-  if (!task.total_files) return 0;
-  return Math.min(100, Math.round((task.generated_files / task.total_files) * 100));
-}
+const activeTask = (task) => ["running", "cancelling"].includes(task.status);
+const modeLabels = {uniform:"Равномерная", bursty:"Рваная", malicious:"Malicious", mixed:"Смешанный поток"};
+const statusLabels = {running:"В работе", cancelling:"Останавливается", completed:"Завершена", cancelled:"Отменена", failed:"Ошибка"};
+const expandedTasks = new Set();
+const cancellingTasks = new Set();
+const number = (value) => Number(value || 0).toLocaleString("ru-RU", {maximumFractionDigits:1});
+const sizeNumber = (value) => Number(value || 0).toLocaleString("ru-RU", {maximumFractionDigits:3});
+const duration = (seconds) => {
+  const value = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
+};
 
 function renderTasks() {
-  if (tasks.size === 0) {
-    tasksEl.className = "task-list empty";
-    tasksEl.textContent = "Нет активных задач";
-    return;
-  }
-
-  tasksEl.className = "task-list";
-  tasksEl.innerHTML = "";
-
-  for (const task of tasks.values()) {
-    const percent = taskPercent(task);
-    const safeID = escapeHTML(task.id);
-    const safeStatus = escapeHTML(task.status);
-    const archive = task.archive_depth ? ` · глубина ${task.archive_depth}` : "";
-    const size = task.mode === "malicious"
-      ? "исходный размер образца"
-      : `${task.min_size_mb || task.size_mb}-${task.max_size_mb || task.size_mb} MB`;
-    const details = task.mode === "mixed"
-      ? `Смешанный поток · ${task.load_mode === "bursty" ? "Рваная" : "Равномерная"} · Образцы ${task.generated_samples || 0}/${task.planned_samples || 0}, синтетические ${task.generated_synthetic || 0}/${task.total_files - (task.planned_samples || 0)}`
-      : `${task.mode || "uniform"} · ${size}${archive}`;
-    const row = document.createElement("div");
+  const filter = document.querySelector("#taskFilter").value;
+  const visible = [...tasks.values()].filter(task => filter === "all" || (filter === "active" ? activeTask(task) : !activeTask(task)));
+  document.querySelector("#taskCount").textContent = `${tasks.size} · активных ${[...tasks.values()].filter(activeTask).length}`;
+  const focusedTask = document.activeElement?.closest("[data-task-id]")?.dataset.taskId;
+  const focusedKind = document.activeElement?.tagName;
+  tasksEl.replaceChildren();
+  tasksEl.className = visible.length ? "task-list" : "task-list empty";
+  if (!visible.length) { tasksEl.textContent = tasks.size ? "Нет задач по этому фильтру" : "Пока нет задач"; return; }
+  for (const task of visible) {
+    const success = task.generated_files || 0;
+    const failed = task.failed_files || 0;
+    const processed = success + failed;
+    const total = task.total_files || 1;
+    const percent = Math.min(100, Math.round(processed / total * 100));
+    const elapsed = Math.max(0, ((task.finished_at ? Date.parse(task.finished_at) : Date.now()) - Date.parse(task.start_time)) / 1000);
+    const rate = elapsed > 0 ? success * 60 / elapsed : 0;
+    const formats = Object.entries(task.format_counts || {}).map(([type,count]) => `${type}: ${number(count)}`).join(" · ") || "Пока нет файлов";
+    const row = document.createElement("article");
     row.className = "task";
+    row.dataset.taskId = task.id;
     row.innerHTML = `
-      <div class="task-title">
-        <strong>${safeID}</strong>
-        <span>${safeStatus} · ${escapeHTML(details)} · ${task.duration_minutes} мин${task.failed_files ? ` · Ошибок: ${task.failed_files}` : ""}</span>
-      </div>
-      <div>
-        <div class="progress"><div style="width:${percent}%"></div></div>
-        <div class="file-meta">${task.generated_files} из ${task.total_files} · ${percent}%</div>
-      </div>
-    `;
-
-    const cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.textContent = "Отменить";
-    cancel.disabled = task.status !== "running";
-    cancel.addEventListener("click", () => cancelTask(task.id));
-    row.append(cancel);
+      <div class="task-head"><strong>${escapeHTML(modeLabels[task.mode] || task.mode)}</strong><span class="badge ${escapeHTML(task.status)}">${escapeHTML(statusLabels[task.status] || task.status)}</span></div>
+      <div class="task-count"><span>Обработано ${number(processed)} / ${number(task.total_files)}</span><strong>${percent}%</strong></div>
+      <div class="progress" role="progressbar" aria-label="Обработанные файлы" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="success" style="width:${Math.min(100,success/total*100)}%"></div><div class="failure" style="width:${Math.min(100,failed/total*100)}%"></div></div>
+      <dl class="metrics">
+        <div><dt>Создано</dt><dd>${number(success)}</dd></div>
+        <div><dt>Ошибок</dt><dd>${number(failed)}</dd></div>
+        <div><dt>Время работы</dt><dd>${duration(elapsed)}</dd></div>
+        <div><dt>Средняя, файлов/мин</dt><dd>${number(rate)}</dd></div>
+        <div><dt>Задано, файлов/мин</dt><dd>${number(task.rate_per_minute)}</dd></div>
+        <div><dt>Осталось попыток</dt><dd>${number(Math.max(0,total-processed))}</dd></div>
+      </dl>
+      ${task.last_error ? `<p class="task-error">${escapeHTML(task.last_error)}</p>` : ""}
+      <div class="task-footer"><details ${expandedTasks.has(task.id) ? "open" : ""}><summary>Подробности</summary>
+      <div class="task-details">
+        <span class="task-id">${escapeHTML(task.id)}</span>
+        <span>Начало: ${escapeHTML(new Date(task.start_time).toLocaleString("ru-RU"))}</span>
+        ${task.finished_at ? `<span>Окончание: ${escapeHTML(new Date(task.finished_at).toLocaleString("ru-RU"))}</span>` : ""}
+        <span>Длительность по плану: ${number(task.duration_minutes)} мин · Подача: ${task.load_mode === "bursty" ? "рваная" : "равномерная"}</span>
+        <span>Синтетические: ${number(task.generated_synthetic)} / ${number(total-(task.planned_samples || 0))} · Образцы: ${number(task.generated_samples)} / ${number(task.planned_samples)}</span>
+        <span>Выбрано: ${escapeHTML([...(task.file_types || []), ...(task.malicious_types || [])].filter((v,i,a)=>a.indexOf(v)===i).join(", "))}</span>
+        <span>Размер синтетических: ${task.mode === "malicious" || task.sample_percent === 100 ? "—" : `${sizeNumber(task.min_size_mb || task.size_mb)}–${sizeNumber(task.max_size_mb || task.size_mb)} MB`}</span>
+        <span>Создано по форматам: ${escapeHTML(formats)}</span>
+        <span>Передано на запись: ${number(task.scheduled_files)}</span>
+        ${task.archive_depth ? `<span>Глубина архивов: ${number(task.archive_depth)}</span>` : ""}
+      </div></details></div>`;
+    const details = row.querySelector("details");
+    details.addEventListener("toggle", () => {
+      if (!details.isConnected) return;
+      if (details.open) expandedTasks.add(task.id); else expandedTasks.delete(task.id);
+    });
+    if (activeTask(task)) {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "danger";
+      cancel.textContent = task.status === "cancelling" ? "Останавливается" : "Остановить";
+      cancel.disabled = task.status !== "running" || cancellingTasks.has(task.id);
+      cancel.addEventListener("click", () => cancelTask(task.id));
+      row.querySelector(".task-footer").append(cancel);
+    }
     tasksEl.append(row);
+    if (focusedTask === task.id) {
+      const focus = focusedKind === "BUTTON" ? row.querySelector("button") : row.querySelector("summary");
+      focus?.focus({preventScroll:true});
+    }
   }
 }
 
-async function pollTask(taskID) {
-  try {
-    const task = await request(`/batch-generate/${taskID}/status`);
-    tasks.set(taskID, task);
-    renderTasks();
-
-    if (task.status === "running") {
-      window.setTimeout(() => pollTask(taskID), 1500);
-      return;
+let monitorTimer;
+let monitorRequest;
+let lastFileRefresh = 0;
+let filesDirty = false;
+function refreshTasks() {
+  if (monitorRequest) return monitorRequest;
+  clearTimeout(monitorTimer);
+  monitorRequest = (async () => {
+    const sync = document.querySelector("#taskSync");
+    try {
+      const list = await request("/tasks");
+      const changed = list.some(task => tasks.get(task.id)?.generated_files !== task.generated_files || tasks.get(task.id)?.status !== task.status);
+      tasks.clear();
+      for (const task of list) tasks.set(task.id, task);
+      renderTasks();
+      sync.textContent = "Обновлено " + new Date().toLocaleTimeString("ru-RU");
+      sync.className = "";
+      serverStatus.textContent = "Сервер доступен";
+      serverStatus.className = "status-pill ok";
+      filesDirty ||= changed;
+      if (filesDirty && Date.now() - lastFileRefresh > 5000) {
+        lastFileRefresh = Date.now();
+        filesDirty = false;
+        void loadFiles();
+      }
+    } catch {
+      sync.textContent = "Нет связи · повтор через 2 с";
+      sync.className = "stale";
+      serverStatus.textContent = "Нет связи";
+      serverStatus.className = "status-pill fail";
+    } finally {
+      monitorRequest = null;
+      monitorTimer = window.setTimeout(refreshTasks, 2000);
     }
-
-    await loadFiles();
-  } catch (error) {
-    showToast(error.message);
-  }
+  })();
+  return monitorRequest;
 }
 
 async function cancelTask(taskID) {
+  cancellingTasks.add(taskID);
+  renderTasks();
   try {
-    await request(`/batch-generate/${taskID}/cancel`, { method: "POST" });
-    await pollTask(taskID);
-    showToast("Задача отменена");
-  } catch (error) {
-    showToast(error.message);
-  }
+    await request(`/batch-generate/${encodeURIComponent(taskID)}/cancel`, {method:"POST"});
+    if (monitorRequest) await monitorRequest;
+    await refreshTasks();
+    showToast("Остановка запрошена");
+  } catch (error) { showToast(error.message); }
+  finally { cancellingTasks.delete(taskID); renderTasks(); }
 }
 
-async function loadStatus() {
+async function loadVersion() {
+  const el = document.querySelector("#buildVersion");
   try {
-    await request("/status");
-    serverStatus.textContent = "Сервер работает";
-    serverStatus.className = "status-pill ok";
-  } catch {
-    serverStatus.textContent = "Сервер недоступен";
-    serverStatus.className = "status-pill fail";
+    const info = await request("/version");
+    const commit = info.commit === "unknown" ? "коммит не указан" : info.commit.slice(0,8);
+    el.textContent = `${info.version} · ${commit}${info.modified ? " · изменено" : ""}`;
+    el.title = `Версия: ${info.version}\nКоммит: ${info.commit}\nСобрано: ${info.built_at}`;
+  } catch { el.textContent = "Версия недоступна"; }
+}
+
+const draftKey = "file-generator:draft:v1";
+function saveDraft() {
+  const values = {};
+  for (const field of generationForm.elements) {
+    if (!field.name || field.name === "archive_password") continue;
+    if (field.type === "checkbox") {
+      values[field.name] ??= [];
+      if (field.checked) values[field.name].push(field.value);
+    } else if (field.type !== "radio" || field.checked) values[field.name] = field.value;
   }
+  try { localStorage.setItem(draftKey, JSON.stringify(values)); } catch { /* Storage may be unavailable. */ }
+}
+function restoreDraft() {
+  try {
+    const values = JSON.parse(localStorage.getItem(draftKey) || "{}");
+    if (!values || typeof values !== "object") return;
+    for (const field of generationForm.elements) {
+      if (!field.name || field.name === "archive_password" || !(field.name in values)) continue;
+      const value = values[field.name];
+      if (field.type === "checkbox" && Array.isArray(value)) field.checked = value.includes(field.value);
+      else if (field.type === "radio") field.checked = field.value === value;
+      else if (typeof value === "string") field.value = value;
+    }
+    if (!generationForm.querySelector('input[name="mode"]:checked')) generationForm.elements.mode.value = "uniform";
+  } catch { /* Ignore invalid or inaccessible saved state. */ }
 }
 
 async function loadConfig() {
@@ -373,8 +456,10 @@ function renderFiles(files) {
 
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "danger";
-    remove.textContent = "Удалить";
+    remove.className = "danger icon-button";
+    remove.title = "Удалить файл";
+    remove.setAttribute("aria-label", `Удалить ${file.filename}`);
+    remove.innerHTML = '<img src="/icons/trash-2.svg" alt="">';
     remove.addEventListener("click", () => deleteFile(file.filename));
     row.lastElementChild.append(remove);
     filesBody.append(row);
@@ -403,10 +488,12 @@ async function deleteFile(filename) {
 generationForm.addEventListener("input", () => {
   updateModePanels();
   updateEstimate();
+  saveDraft();
 });
 generationForm.addEventListener("change", () => {
   updateModePanels();
   updateEstimate();
+  saveDraft();
 });
 generationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -416,28 +503,12 @@ generationForm.addEventListener("submit", async (event) => {
   try {
     const payload = formPayload();
     validatePayload(payload);
-    const response = await request("/batch-generate", {
+    await request("/batch-generate", {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    tasks.set(response.task_id, {
-      id: response.task_id,
-      status: "running",
-      generated_files: 0,
-      total_files: response.count,
-      size_mb: payload.size_mb,
-      min_size_mb: payload.min_size_mb || payload.size_mb,
-      max_size_mb: payload.max_size_mb || payload.size_mb,
-      duration_minutes: payload.duration_minutes,
-      mode: payload.mode,
-      malicious_types: payload.malicious_types,
-      load_mode: payload.load_mode,
-      sample_percent: payload.sample_percent,
-      planned_samples: payload.mode === "mixed" ? Math.round(response.count * payload.sample_percent / 100) : 0,
-      archive_depth: payload.archive_depth,
-    });
-    renderTasks();
-    pollTask(response.task_id);
+    if (monitorRequest) await monitorRequest;
+    await refreshTasks();
     showToast("Задача запущена");
   } catch (error) {
     showToast(error.message);
@@ -461,15 +532,15 @@ pathForm.addEventListener("submit", async (event) => {
   }
 });
 
-document.querySelector("#refreshTasks").addEventListener("click", () => {
-  for (const taskID of tasks.keys()) {
-    pollTask(taskID);
-  }
-});
+document.querySelector("#refreshTasks").addEventListener("click", refreshTasks);
+document.querySelector("#taskFilter").addEventListener("change", renderTasks);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshTasks(); });
 document.querySelector("#refreshFiles").addEventListener("click", loadFiles);
 
+restoreDraft();
 updateModePanels();
 updateEstimate();
-loadStatus();
+loadVersion();
+refreshTasks();
 loadConfig();
 loadFiles();

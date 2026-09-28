@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-//go:embed index.html app.js styles.css
+//go:embed index.html app.js machine.js styles.css icons/*.svg vendor/*
 var assets embed.FS
 
 // Handler keeps the frontend and API in the same build, including in Docker.
@@ -16,7 +16,8 @@ func Handler() http.Handler {
 	html, _ := assets.ReadFile("index.html")
 	js, _ := assets.ReadFile("app.js")
 	css, _ := assets.ReadFile("styles.css")
-	version := fmt.Sprintf("%x", sha256.Sum256(append(js, css...)))[:16]
+	machine, _ := assets.ReadFile("machine.js")
+	version := fmt.Sprintf("%x", sha256.Sum256(append(append(js, css...), machine...)))[:16]
 	page := strings.ReplaceAll(string(html), "v=20260910", "v="+version)
 	files := http.FileServer(http.FS(assets))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

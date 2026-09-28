@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"file-generator/internal/api"
 	"file-generator/internal/config"
 	"file-generator/web"
@@ -33,12 +34,18 @@ func main() {
 
 	// Передаём ConfigService в обработчик вместо простой Config
 	handler := api.NewHandler(configService)
+	monitorContext, stopMonitoring := context.WithCancel(context.Background())
+	defer stopMonitoring()
+	handler.StartMonitoring(monitorContext)
 
 	// Роутер Gorilla Mux
 	r := mux.NewRouter()
 
 	// Основные эндпоинты
 	r.HandleFunc("/api/v1/status", handler.StatusHandler).Methods("GET")
+	r.HandleFunc("/api/v1/version", handler.BuildInfoHandler).Methods("GET")
+	r.HandleFunc("/api/v1/tasks", handler.ListTasksHandler).Methods("GET")
+	r.HandleFunc("/api/v1/monitoring/machine", handler.MachineMetricsHandler).Methods("GET")
 	r.HandleFunc("/api/v1/batch-generate", handler.BatchGenerateHandler).Methods("POST", "OPTIONS")
 	r.HandleFunc("/api/v1/batch-generate/{task_id}/cancel", handler.CancelGenerationHandler).Methods("POST")
 	r.HandleFunc("/api/v1/batch-generate/{task_id}/status", handler.GetGenerationStatusHandler).Methods("GET")

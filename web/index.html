@@ -9,14 +9,14 @@
 <body>
   <header class="app-header">
     <div>
-      <p class="eyebrow">File Generator</p>
-      <h1>Генерация файлов</h1>
+      <h1>File Generator</h1>
+      <p class="eyebrow">Нагрузочное тестирование</p>
     </div>
-    <div class="status-pill" id="serverStatus">Проверка...</div>
+    <div class="header-meta"><span id="buildVersion">Версия: загрузка…</span><div class="status-pill" id="serverStatus" role="status">Подключение…</div></div>
   </header>
 
   <main class="layout">
-    <section class="panel">
+    <section class="panel generation-panel">
       <div class="section-title">
         <h2>Новая задача</h2>
         <span id="estimatedCount">0 файлов</span>
@@ -29,26 +29,23 @@
             <input type="radio" name="mode" value="uniform" checked>
             <span>
               <strong>Равномерная</strong>
-              <small>Один формат, один размер</small>
             </span>
           </label>
           <label class="mode-tab">
             <input type="radio" name="mode" value="bursty">
             <span>
               <strong>Рваная</strong>
-              <small>Случайный формат и размер</small>
             </span>
           </label>
           <label class="mode-tab">
             <input type="radio" name="mode" value="malicious">
             <span>
               <strong>Malicious</strong>
-              <small>Тестовые образцы из набора</small>
             </span>
           </label>
           <label class="mode-tab">
             <input type="radio" name="mode" value="mixed">
-            <span><strong>Смешанный поток</strong></span>
+            <span><strong>Смешанный</strong></span>
           </label>
         </fieldset>
 
@@ -204,35 +201,47 @@
               <span>Равномерная · Binary · 10 MB</span>
             </div>
 
-            <button type="submit" class="primary-button">Запустить</button>
+            <button type="submit" class="primary-button"><img src="/icons/play.svg" alt="">Запустить</button>
           </div>
         </div>
       </form>
     </section>
 
-    <section class="panel">
+    <section class="panel output-panel">
       <div class="section-title">
-        <h2>Папка вывода</h2>
+        <h2><label for="outputPath">Папка вывода</label></h2>
       </div>
 
       <form id="pathForm" class="path-row">
         <input name="path" id="outputPath" type="text" value="/app/multicheck/storage/input" required>
-        <button type="submit">Сохранить</button>
+        <button type="submit" class="icon-button" title="Сохранить папку" aria-label="Сохранить папку"><img src="/icons/save.svg" alt=""></button>
       </form>
     </section>
 
-    <section class="panel wide">
+    <section class="panel monitor-panel">
       <div class="section-title">
-        <h2>Задачи</h2>
-        <button id="refreshTasks" type="button">Обновить</button>
+        <h2>Мониторинг <span id="taskCount">0</span></h2>
+        <button id="refreshTasks" class="icon-button" type="button" title="Обновить задачи" aria-label="Обновить задачи"><img src="/icons/refresh-cw.svg" alt=""></button>
       </div>
-      <div id="tasks" class="task-list empty">Нет активных задач</div>
+      <div class="monitor-tabs" role="tablist" aria-label="Мониторинг">
+        <button type="button" id="tasksTab" role="tab" aria-controls="tasksPanel" aria-selected="true">Задачи</button>
+        <button type="button" id="machineTab" role="tab" aria-controls="machinePanel" aria-selected="false" tabindex="-1">Машина</button>
+      </div>
+      <div id="tasksPanel" role="tabpanel" aria-labelledby="tasksTab">
+      <div class="monitor-toolbar"><label>Показать<select id="taskFilter"><option value="all">Все задачи</option><option value="active">Активные</option><option value="finished">Завершённые</option></select></label><span id="taskSync" role="status">Загрузка…</span></div>
+      <div id="tasks" class="task-list empty">Загрузка задач…</div>
+      </div>
+      <div id="machinePanel" role="tabpanel" aria-labelledby="machineTab" hidden>
+        <div class="monitor-toolbar"><label>Период<select id="machinePeriod"><option value="300">5 минут</option><option value="900" selected>15 минут</option><option value="3600">1 час</option></select></label><span id="machineSync" role="status">Загрузка…</span></div>
+        <p id="machineScope" class="machine-note"></p>
+        <div id="machineCharts" class="machine-charts"></div>
+      </div>
     </section>
 
     <section class="panel wide">
       <div class="section-title">
         <h2>Файлы</h2>
-        <button id="refreshFiles" type="button">Обновить</button>
+        <button id="refreshFiles" class="icon-button" type="button" title="Обновить файлы" aria-label="Обновить файлы"><img src="/icons/refresh-cw.svg" alt=""></button>
       </div>
       <div class="table-wrap">
         <table>
@@ -252,7 +261,9 @@
     </section>
   </main>
 
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
   <script src="/app.js?v=20260910"></script>
+  <script src="/vendor/chart.umd.min.js?v=20260910"></script>
+  <script src="/machine.js?v=20260910"></script>
 </body>
 </html>

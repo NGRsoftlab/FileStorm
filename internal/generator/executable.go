@@ -55,7 +55,7 @@ func (g *Generator) GenerateExecutableFile(filename string, sizeMB float64) erro
 		remaining -= toWrite
 	}
 
-	return nil
+	return g.finishFile(file)
 }
 
 func buildPEHeader() []byte {

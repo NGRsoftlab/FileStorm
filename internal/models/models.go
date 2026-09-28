@@ -157,25 +157,30 @@ func (r BatchGenerateRequest) SampleCount() int {
 
 // GenerationTask представляет задачу пакетной генерации
 type GenerationTask struct {
-	ID                 string    `json:"id"`
-	StartTime          time.Time `json:"start_time"`
-	Status             string    `json:"status"` // "running", "completed", "cancelled"
-	Generated          int       `json:"generated_files"`
-	Total              int       `json:"total_files"`
-	SizeMB             float64   `json:"size_mb"`
-	MinSizeMB          float64   `json:"min_size_mb,omitempty"`
-	MaxSizeMB          float64   `json:"max_size_mb,omitempty"`
-	DurationMinutes    int       `json:"duration_minutes"`
-	Mode               string    `json:"mode"`
-	FileTypes          []string  `json:"file_types,omitempty"`
-	ArchiveDepth       int       `json:"archive_depth,omitempty"`
-	MaliciousTypes     []string  `json:"malicious_types,omitempty"`
-	LoadMode           string    `json:"load_mode,omitempty"`
-	SamplePercent      int       `json:"sample_percent"`
-	PlannedSamples     int       `json:"planned_samples"`
-	GeneratedSamples   int       `json:"generated_samples"`
-	GeneratedSynthetic int       `json:"generated_synthetic"`
-	Failed             int       `json:"failed_files"`
+	ID                 string         `json:"id"`
+	StartTime          time.Time      `json:"start_time"`
+	Status             string         `json:"status"` // "running", "completed", "cancelled"
+	Generated          int            `json:"generated_files"`
+	Total              int            `json:"total_files"`
+	SizeMB             float64        `json:"size_mb"`
+	MinSizeMB          float64        `json:"min_size_mb,omitempty"`
+	MaxSizeMB          float64        `json:"max_size_mb,omitempty"`
+	DurationMinutes    int            `json:"duration_minutes"`
+	Mode               string         `json:"mode"`
+	FileTypes          []string       `json:"file_types,omitempty"`
+	ArchiveDepth       int            `json:"archive_depth,omitempty"`
+	MaliciousTypes     []string       `json:"malicious_types,omitempty"`
+	LoadMode           string         `json:"load_mode,omitempty"`
+	SamplePercent      int            `json:"sample_percent"`
+	PlannedSamples     int            `json:"planned_samples"`
+	GeneratedSamples   int            `json:"generated_samples"`
+	GeneratedSynthetic int            `json:"generated_synthetic"`
+	Failed             int            `json:"failed_files"`
+	Scheduled          int            `json:"scheduled_files"`
+	RatePerMinute      int            `json:"rate_per_minute"`
+	FinishedAt         *time.Time     `json:"finished_at,omitempty"`
+	LastError          string         `json:"last_error,omitempty"`
+	FormatCounts       map[string]int `json:"format_counts"`
 }
 
 // BatchGenerateRequest параметры для пакетной генерации файлов

@@ -1,4 +1,16 @@
+basePath: /api/v1
 definitions:
+  buildinfo.Info:
+    properties:
+      built_at:
+        type: string
+      commit:
+        type: string
+      modified:
+        type: boolean
+      version:
+        type: string
+    type: object
   models.BatchGenerateRequest:
     properties:
       archive_depth:
@@ -90,6 +102,12 @@ definitions:
         items:
           type: string
         type: array
+      finished_at:
+        type: string
+      format_counts:
+        additionalProperties:
+          type: integer
+        type: object
       generated_files:
         type: integer
       generated_samples:
@@ -97,6 +115,8 @@ definitions:
       generated_synthetic:
         type: integer
       id:
+        type: string
+      last_error:
         type: string
       load_mode:
         type: string
@@ -112,7 +132,11 @@ definitions:
         type: string
       planned_samples:
         type: integer
+      rate_per_minute:
+        type: integer
       sample_percent:
+        type: integer
+      scheduled_files:
         type: integer
       size_mb:
         type: number
@@ -131,8 +155,71 @@ definitions:
     required:
     - path
     type: object
+  monitor.History:
+    properties:
+      interval_seconds:
+        type: integer
+      samples:
+        items:
+          $ref: '#/definitions/monitor.Sample'
+        type: array
+      scope:
+        type: string
+    type: object
+  monitor.Sample:
+    properties:
+      cpu:
+        type: number
+      device:
+        type: string
+      files_per_minute:
+        type: number
+      free_gb:
+        type: number
+      free_percent:
+        type: number
+      generated_mb:
+        type: number
+      issues:
+        additionalProperties:
+          type: string
+        type: object
+      memory_available:
+        type: number
+      memory_used:
+        type: number
+      output_path:
+        type: string
+      process_memory:
+        type: number
+      queue:
+        type: number
+      read_mb:
+        type: number
+      read_ms:
+        type: number
+      target:
+        type: number
+      time:
+        type: string
+      write_mb:
+        type: number
+      write_ms:
+        type: number
+    type: object
+host: localhost:8080
 info:
-  contact: {}
+  contact:
+    email: support@example.com
+    name: API Support
+    url: http://www.swagger.io/support
+  description: API для управления генерацией файлов
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: File Generator API
+  version: 1.0.0
 paths:
   /api/v1/batch-generate:
     post:
@@ -272,4 +359,44 @@ paths:
       summary: Проверка статуса сервера
       tags:
       - System
+  /api/v1/tasks:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.GenerationTask'
+            type: array
+      summary: Список задач текущего процесса сервера
+      tags:
+      - Generation
+  /api/v1/version:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/buildinfo.Info'
+      summary: Версия текущей сборки
+      tags:
+      - System
+  /monitoring/machine:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/monitor.History'
+      summary: Метрики машины за последний час
+      tags:
+      - System
+schemes:
+- http
 swagger: "2.0"

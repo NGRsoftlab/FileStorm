@@ -17,10 +17,13 @@ package api
 // @schemes http
 
 import (
+	"context"
 	"encoding/json"
+	"file-generator/internal/buildinfo"
 	"file-generator/internal/config"
 	"file-generator/internal/generator"
 	"file-generator/internal/models"
+	"file-generator/internal/monitor"
 	"file-generator/internal/service"
 	"fmt"
 	"log"
@@ -33,6 +36,7 @@ type Handler struct {
 	fileService   *service.FileService
 	configService *config.ConfigService // заменяем cfg на configService
 	generator     *generator.Generator
+	machine       *monitor.Collector
 }
 
 // NewHandler теперь принимает ConfigService вместо Config
@@ -42,7 +46,22 @@ func NewHandler(configService *config.ConfigService) *Handler {
 		configService: configService,
 		generator:     generator.NewGenerator(configService.GetOutputPath()),
 	}
+	h.machine = monitor.New(configService.GetOutputPath, h.generator.Metrics)
 	return h
+}
+
+func (h *Handler) StartMonitoring(ctx context.Context) { h.machine.Start(ctx) }
+
+// MachineMetricsHandler returns the last hour of server-side samples.
+// @Summary Метрики машины за последний час
+// @Tags System
+// @Produce json
+// @Success 200 {object} monitor.History
+// @Router /monitoring/machine [get]
+func (h *Handler) MachineMetricsHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(h.machine.History())
 }
 
 // StatusHandler Status godoc
@@ -55,6 +74,30 @@ func NewHandler(configService *config.ConfigService) *Handler {
 func (h *Handler) StatusHandler(w http.ResponseWriter, r *http.Request) {
 	log.Println("[DEBUG] StatusHandler called")
 	w.Write([]byte("Server is running"))
+}
+
+// ListTasksHandler returns a fresh snapshot, independent of browser state.
+// @Summary Список задач текущего процесса сервера
+// @Tags Generation
+// @Produce json
+// @Success 200 {array} models.GenerationTask
+// @Router /api/v1/tasks [get]
+func (h *Handler) ListTasksHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(h.generator.ListTasks())
+}
+
+// BuildInfoHandler returns the version of the running binary.
+// @Summary Версия текущей сборки
+// @Tags System
+// @Produce json
+// @Success 200 {object} buildinfo.Info
+// @Router /api/v1/version [get]
+func (h *Handler) BuildInfoHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(buildinfo.Current())
 }
 
 func (h *Handler) ListFilesHandler(w http.ResponseWriter, r *http.Request) {
