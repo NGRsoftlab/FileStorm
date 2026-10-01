@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>Валидация · File Generator</title>
+  <link rel="stylesheet" href="/validation.css">
+  <script src="/validation.js" defer></script>
+</head>
+<body class="validation-app">
+  <header class="v-header">
+    <div><h1>File Generator</h1><p class="v-muted">Проверка документов</p></div>
+    <nav class="v-nav" aria-label="Разделы"><a href="/">Генерация</a><a href="/validation" aria-current="page">Валидация</a></nav>
+    <div class="v-header-actions"><span id="v-connection" role="status">Подключение…</span><button id="v-logout" type="button" hidden>Выйти</button></div>
+  </header>
+  <main class="v-main">
+    <noscript>Для проверки документов необходимо включить JavaScript.</noscript>
+    <section id="v-auth" class="v-auth" aria-labelledby="v-auth-title">
+      <h2 id="v-auth-title">Доступ администратора</h2>
+      <p id="v-auth-message" role="status">Проверка сессии…</p>
+      <form id="v-login" autocomplete="off">
+        <label>Токен администратора<input id="v-token" type="password" required autocomplete="off" spellcheck="false"></label>
+        <div class="v-actions"><button class="v-primary" id="v-login-button" type="submit" disabled>Войти</button><button id="v-session-retry" type="button">Проверить сессию</button></div>
+      </form>
+    </section>
+    <div id="v-app" hidden>
+      <div class="v-topline"><h2>Валидация</h2><div class="v-actions">
+        <button id="v-refresh" class="v-icon" type="button" title="Обновить данные" aria-label="Обновить данные"><img src="/icons/refresh-cw.svg" alt=""></button>
+        <button id="v-scan" class="v-primary" type="button" disabled><img src="/icons/play.svg" alt="">Запустить</button>
+        <button id="v-cancel" type="button" disabled>Остановить</button>
+      </div></div>
+      <p id="v-notice" class="v-notice" role="status" hidden></p>
+      <p id="v-stale" class="v-warning" role="status" hidden></p>
+      <div class="v-tabs" role="tablist" aria-label="Валидация">
+        <button id="v-tab-overview" type="button" role="tab" aria-controls="v-panel-overview" aria-selected="true" data-tab="overview">Обзор</button>
+        <button id="v-tab-files" type="button" role="tab" aria-controls="v-panel-files" aria-selected="false" tabindex="-1" data-tab="files">Файлы</button>
+        <button id="v-tab-settings" type="button" role="tab" aria-controls="v-panel-settings" aria-selected="false" tabindex="-1" data-tab="settings">Настройки</button>
+      </div>
+      <section id="v-panel-overview" role="tabpanel" aria-labelledby="v-tab-overview" tabindex="0">
+        <div class="v-section-head"><h3 id="v-run-state">Статус не загружен</h3><span id="v-sync" class="v-muted">Нет свежих данных</span></div>
+        <p id="v-worker" class="v-warning" hidden></p>
+        <dl class="v-metrics" id="v-progress"></dl>
+        <dl class="v-counts" id="v-counts"></dl>
+        <dl class="v-meta" id="v-run-meta"></dl>
+        <p id="v-last-error" class="v-error" hidden></p>
+      </section>
+      <section id="v-panel-files" role="tabpanel" aria-labelledby="v-tab-files" tabindex="0" hidden>
+        <div class="v-filters">
+          <label>Поиск<input id="v-search" type="search" placeholder="Имя или путь" autocomplete="off"></label>
+          <label>Формат<select id="v-format"><option value="">Все форматы</option></select></label>
+          <label>Статус<select id="v-filter-status"><option value="">Все статусы</option></select></label>
+          <button id="v-export" type="button">Экспорт CSV</button>
+        </div>
+        <div class="v-section-head"><span id="v-result-count" class="v-muted">Результаты не загружены</span><span id="v-results-sync" class="v-muted"></span></div>
+        <div class="v-table-wrap" tabindex="0" role="region" aria-label="Результаты проверки">
+          <table class="v-results"><thead><tr><th scope="col">Файл</th><th scope="col">Формат</th><th scope="col">Размер</th><th scope="col">Статус</th><th scope="col">Проверен</th><th scope="col"><span class="v-sr">Действия</span></th></tr></thead><tbody id="v-results-body"></tbody></table>
+        </div>
+        <div class="v-pagination"><button id="v-prev" type="button" aria-label="Предыдущая страница">←</button><span id="v-page" aria-live="polite"></span><button id="v-next" type="button" aria-label="Следующая страница">→</button></div>
+      </section>
+      <section id="v-panel-settings" role="tabpanel" aria-labelledby="v-tab-settings" tabindex="0" hidden>
+        <div class="v-section-head"><h3>SSH-профиль</h3><span id="v-config-state" class="v-muted">Загрузка…</span><button id="v-config-reload" type="button">Загрузить сохранённое</button></div>
+        <form id="v-settings" autocomplete="off">
+          <fieldset id="v-settings-fields" disabled>
+            <div class="v-form-grid">
+              <label>Название<input name="name" required maxlength="128"></label>
+              <label>IP сервера<input name="host" required spellcheck="false" autocomplete="off"></label>
+              <label>Порт<input name="port" type="number" min="1" max="65535" step="1" required></label>
+              <label>Пользователь<input name="username" required maxlength="128" autocomplete="off" spellcheck="false"></label>
+              <label>Аутентификация<select name="auth_method"><option value="password">Пароль</option><option value="key">Приватный ключ</option></select></label>
+              <label id="v-password-field">Пароль<input name="password" type="password" autocomplete="new-password"><span id="v-password-hint" class="v-hint"></span></label>
+              <div id="v-key-fields" class="v-wide v-form-grid" hidden>
+                <label class="v-wide">Приватный ключ<textarea name="private_key" rows="5" spellcheck="false" autocomplete="off"></textarea><span id="v-key-hint" class="v-hint"></span></label>
+                <label>Пароль ключа<input name="passphrase" type="password" autocomplete="new-password"><span id="v-passphrase-hint" class="v-hint"></span></label>
+              </div>
+            </div>
+            <section class="v-setting-section" aria-labelledby="v-fingerprint-title">
+              <div class="v-section-head"><h3 id="v-fingerprint-title">Ключ сервера</h3><button id="v-fetch-fingerprint" type="button">Получить отпечаток</button></div>
+              <p id="v-fingerprint-observed" class="v-mono" role="status" hidden></p>
+              <p class="v-warning">Полученный по сети отпечаток не подтверждает подлинность сервера. Сверьте SHA256 с администратором по независимому каналу.</p>
+              <label>Закреплённый SHA256<input name="fingerprint" required pattern="SHA256:[A-Za-z0-9+\/]{43}" placeholder="SHA256:…" spellcheck="false" autocomplete="off"></label>
+              <label id="v-pin-confirm-label" class="v-check"><input id="v-pin-confirm" type="checkbox">Отпечаток для этого адреса и порта сверён по независимому каналу</label>
+            </section>
+            <section class="v-setting-section" aria-labelledby="v-folders-title">
+              <div class="v-section-head"><h3 id="v-folders-title">Папки</h3><button id="v-add-folder" type="button">Добавить папку</button></div>
+              <div id="v-folders" class="v-folder-list"></div>
+              <label class="v-check"><input name="recursive" type="checkbox">Включая вложенные папки</label>
+            </section>
+            <div class="v-two-columns">
+              <section class="v-setting-section" aria-labelledby="v-pdf-title">
+                <h3 id="v-pdf-title">PDF</h3><label class="v-check"><input name="pdf_enabled" type="checkbox">Проверять PDF</label>
+                <label>Режим<select name="pdf_mode"><option value="strict">Строгий (strict)</option><option value="relaxed">Мягкий (relaxed)</option></select></label>
+              </section>
+              <section class="v-setting-section" aria-labelledby="v-office-title">
+                <div class="v-section-head"><h3 id="v-office-title">OOXML</h3><label class="v-check"><input id="v-office-all" type="checkbox">Все версии</label></div>
+                <label class="v-check"><input name="office_enabled" type="checkbox">Проверять OOXML</label>
+                <div id="v-office-versions" class="v-version-grid"></div>
+              </section>
+            </div>
+            <section class="v-setting-section" aria-labelledby="v-limits-title">
+              <h3 id="v-limits-title">Лимиты и расписание</h3>
+              <div class="v-form-grid">
+                <label>Параллельные проверки<input name="workers" type="number" min="1" max="4" step="1" required></label>
+                <label>Тайм-аут проверки, с<input name="timeout_seconds" type="number" min="5" max="300" step="1" required></label>
+                <label>Максимальный файл, МБ<input name="max_file_mb" type="number" min="1" max="256" step="1" required></label>
+                <label>Ожидание стабильного файла, с<input name="settle_seconds" type="number" min="1" max="300" step="1" required></label>
+                <label>Интервал сканирования, с<input name="interval_seconds" type="number" min="10" max="86400" step="1" required></label>
+                <label class="v-check"><input name="auto_enabled" type="checkbox">Автоматическое сканирование</label>
+              </div>
+            </section>
+            <div class="v-savebar"><button id="v-save" class="v-primary" type="submit"><img src="/icons/save.svg" alt="">Сохранить</button><button id="v-test" type="button">Проверить сохранённое подключение</button><span id="v-dirty" class="v-muted"></span></div>
+          </fieldset>
+        </form>
+        <section id="v-test-result" class="v-setting-section" aria-labelledby="v-test-title" hidden><h3 id="v-test-title">Проверка сохранённого профиля</h3><p id="v-test-summary" role="status"></p><ul id="v-test-folders"></ul></section>
+      </section>
+    </div>
+    <dialog id="v-details" aria-labelledby="v-details-title">
+      <div class="v-section-head"><h2 id="v-details-title">Результат проверки</h2><button id="v-close-details" type="button" aria-label="Закрыть подробности" title="Закрыть подробности">×</button></div>
+      <dl id="v-detail-meta" class="v-meta"></dl>
+      <h3>Проверки по версиям и профилям</h3><div id="v-detail-checks"></div>
+    </dialog>
+  </main>
+</body>
+</html>

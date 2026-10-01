@@ -52,6 +52,10 @@ func NewHandler(configService *config.ConfigService) *Handler {
 
 func (h *Handler) StartMonitoring(ctx context.Context) { h.machine.Start(ctx) }
 
+func (h *Handler) SetOutputObserver(observer func(string, string, string, bool)) {
+	h.generator.SetOutputObserver(observer)
+}
+
 // MachineMetricsHandler returns the last hour of server-side samples.
 // @Summary Метрики машины за последний час
 // @Tags System

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-//go:embed index.html app.js machine.js styles.css icons/*.svg vendor/*
+//go:embed index.html app.js machine.js styles.css validation.html validation.js validation.css icons/*.svg vendor/*
 var assets embed.FS
 
 // Handler keeps the frontend and API in the same build, including in Docker.
@@ -26,6 +26,12 @@ func Handler() http.Handler {
 		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			fmt.Fprint(w, page)
+			return
+		}
+		if r.URL.Path == "/validation" || r.URL.Path == "/validation/" {
+			page, _ := assets.ReadFile("validation.html")
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(page)
 			return
 		}
 		files.ServeHTTP(w, r)

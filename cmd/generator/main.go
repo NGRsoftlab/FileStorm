@@ -4,10 +4,13 @@ import (
 	"context"
 	"file-generator/internal/api"
 	"file-generator/internal/config"
+	"file-generator/internal/validation"
 	"file-generator/web"
 	"flag"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	_ "file-generator/docs"
 
@@ -40,6 +43,38 @@ func main() {
 
 	// Роутер Gorilla Mux
 	r := mux.NewRouter()
+
+	var validationService *validation.Service
+	adminToken := os.Getenv("VALIDATION_ADMIN_TOKEN")
+	if adminToken != "" {
+		if len(adminToken) < 24 {
+			log.Fatal("VALIDATION_ADMIN_TOKEN must contain at least 24 characters")
+		}
+		workerToken := os.Getenv("VALIDATION_WORKER_TOKEN")
+		if len(workerToken) < 32 {
+			log.Fatal("VALIDATION_WORKER_TOKEN must contain at least 32 characters")
+		}
+		dataDir := os.Getenv("VALIDATION_DATA_DIR")
+		if dataDir == "" {
+			dataDir = "validation-data"
+		}
+		store, err := validation.OpenStore(dataDir)
+		if err != nil {
+			log.Fatal("Cannot open validation storage: ", err)
+		}
+		defer store.Close()
+		workerURL := os.Getenv("VALIDATION_WORKER_URL")
+		if workerURL == "" {
+			workerURL = "http://validation-worker:8080"
+		}
+		validationService, err = validation.NewService(monitorContext, store, validation.NewWorker(workerURL, workerToken), filepath.Join(dataDir, "tmp"))
+		if err != nil {
+			log.Fatal("Cannot start validation: ", err)
+		}
+		defer validationService.Close()
+		handler.SetOutputObserver(validationService.RecordSource)
+	}
+	r.PathPrefix("/api/v1/validation/").Handler(validation.NewHTTP(validationService, adminToken, os.Getenv("VALIDATION_COOKIE_SECURE") != "false"))
 
 	// Основные эндпоинты
 	r.HandleFunc("/api/v1/status", handler.StatusHandler).Methods("GET")

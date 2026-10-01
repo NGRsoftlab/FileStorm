@@ -29,6 +29,7 @@ type Generator struct {
 	mu             sync.RWMutex
 	completedFiles uint64
 	completedBytes uint64
+	outputObserver func(taskID, filename, format string, sample bool)
 }
 
 func (g *Generator) ensureOutputPath() error {
@@ -320,10 +321,11 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 					default:
 						var err error
 						var fileType string
+						var filename string
 						fileNumber := int64(item.number)
 						if item.sample {
 							fileType = chooseFileType(req.EffectiveMaliciousTypes(), rng)
-							_, err = g.generateMaliciousFile(fileType, fileNumber, rng)
+							filename, err = g.generateMaliciousFile(fileType, fileNumber, rng)
 						} else {
 							fileType = chooseFileType(fileTypes, rng)
 							sizeMB := chooseSizeMB(minSizeMB, maxSizeMB, rng)
@@ -331,7 +333,7 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 							if fileType == "zip_password" {
 								archivePassword = g.resolveArchivePassword(req.ArchivePassword, req.ArchivePasswordMode, fileNumber, rng)
 							}
-							filename := generateFilename(fileType, fileNumber, archivePassword, req.ArchivePasswordMode)
+							filename = generateFilename(fileType, fileNumber, archivePassword, req.ArchivePasswordMode)
 							err = g.generateByType(filename, fileType, sizeMB, req.ArchiveDepth, archivePassword)
 						}
 						g.mu.Lock()
@@ -347,7 +349,11 @@ func (g *Generator) GenerateBatchFiles(req models.BatchGenerateRequest) (string,
 								task.GeneratedSynthetic++
 							}
 						}
+						observer := g.outputObserver
 						g.mu.Unlock()
+						if err == nil && observer != nil {
+							observer(taskID, filename, fileType, item.sample)
+						}
 						if err != nil {
 							log.Printf("[ERROR] Failed to generate file %d: %v", item.number, err)
 						}

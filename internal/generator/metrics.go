@@ -2,6 +2,12 @@ package generator
 
 import "os"
 
+func (g *Generator) SetOutputObserver(observer func(string, string, string, bool)) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.outputObserver = observer
+}
+
 // Read size through the open descriptor: consumers may already have moved the file.
 func (g *Generator) finishFile(file *os.File) error {
 	info, err := file.Stat()

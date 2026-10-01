@@ -24,6 +24,10 @@ h2 { font-size:16px; font-weight:650; }
 .app-header { display:flex; justify-content:space-between; align-items:center; gap:18px; padding:20px 28px; border-bottom:1px solid var(--line); background:white; }
 .eyebrow { font-size:12px; color:var(--muted); margin-top:2px; }
 .header-meta { display:flex; gap:16px; flex-wrap:wrap; justify-content:flex-end; align-items:center; font-size:12px; color:var(--muted); }
+.app-header { flex-wrap:wrap; }
+.app-navigation { display:flex; gap:18px; font-size:13px; }
+.app-navigation a { color:var(--muted); text-decoration:none; padding:8px 0; }
+.app-navigation a[aria-current] { color:var(--blue); border-bottom:2px solid var(--blue); }
 .status-pill { display:flex; align-items:center; gap:6px; }
 .status-pill:before { content:""; width:7px; height:7px; border-radius:50%; background:#9aa3b1; }
 .status-pill.ok:before { background:var(--green); }
