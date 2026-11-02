@@ -275,6 +275,35 @@ API: `GET /api/v1/monitoring/machine` возвращает историю, пе�
 Инструкция установки, безопасного обновления стенда и отката:
 [REMOTE_VALIDATION.md](REMOTE_VALIDATION.md).
 
+## Swagger
+
+Интерактивная документация: `/swagger/index.html`, спецификация: `/swagger/doc.json`.
+Swagger использует текущий адрес и протокол страницы, поэтому работает и на 8080,
+и на 8081, без редактирования `host`. Базовый путь `/api/v1` добавляется один раз.
+Описаны генерация, файлы, задачи, мониторинг и все публичные методы валидации.
+
+Для защищённых методов `/validation/*` нажмите **Authorize** и введите
+`Bearer <VALIDATION_ADMIN_TOKEN>`. Альтернатива: войдите через
+`POST /validation/session`; браузер будет отправлять HttpOnly-cookie. Выход
+удаляет cookie, но не отзывает Bearer-токен из Authorize. Секреты не передавайте
+по открытому HTTP вне доверенной сети. Внутренний worker не публикуется в этом
+Swagger; его служебный контракт описан в `validation-worker/README.md`.
+
+После изменения маршрутов или моделей пересоздайте все три файла в `docs/`:
+
+```bash
+go install github.com/swaggo/swag/cmd/swag@v1.16.6
+sh scripts/generate-swagger.sh
+go test ./docs ./internal/api ./internal/validation
+```
+
+Флаг `--parseFuncBody` необходим: операции валидации описаны у ветвей HTTP-диспетчера.
+Сгенерированные файлы входят в исходники, на сервере и при Docker-сборке `swag`
+не нужен. Тесты сверяют документацию с маршрутами и реально выдаваемым JSON.
+
+Перенос действующего Compose-стенда с 8081 на 8080:
+[DEPLOY_SWAGGER_UPDATE.md](DEPLOY_SWAGGER_UPDATE.md).
+
 ## Проверка сборки
 
 ```bash

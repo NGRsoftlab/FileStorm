@@ -9,24 +9,15 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "termsOfService": "http://swagger.io/terms/",
-        "contact": {
-            "name": "API Support",
-            "url": "http://www.swagger.io/support",
-            "email": "support@example.com"
-        },
-        "license": {
-            "name": "Apache 2.0",
-            "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
-        },
+        "contact": {},
         "version": "{{.Version}}"
     },
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/api/v1/batch-generate": {
+        "/batch-generate": {
             "post": {
-                "description": "Инициирует процесс генерации файлов с заданными параметрами",
+                "description": "Асинхронный запуск: uniform (один формат/размер), bursty (случайные форматы/размеры/интервалы), malicious (побайтовые копии образцов), mixed (синтетика и образцы). Для образцов задайте malicious_types; размеры применяются только к синтетике. count имеет приоритет над duration_minutes × rate_per_minute. Старое duration_hours поддерживается, если duration_minutes не задано. В mixed sample_percent задаёт долю образцов, load_mode и size_mode управляют подачей и размером. Размеры в МиБ, допускаются дробные значения в пределах серверного конфига. Архивы: глубина 1–5, static требует пароль, dynamic выбирает его из списка. Задачи хранятся до перезапуска процесса.",
                 "consumes": [
                     "application/json"
                 ],
@@ -68,9 +59,20 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "options": {
+                "tags": [
+                    "Generation"
+                ],
+                "summary": "CORS preflight для генерации",
+                "responses": {
+                    "200": {
+                        "description": "Пустой ответ с CORS-заголовками"
+                    }
+                }
             }
         },
-        "/api/v1/batch-generate/{task_id}/cancel": {
+        "/batch-generate/{task_id}/cancel": {
             "post": {
                 "description": "Прерывает выполнение пакетной генерации по ID задачи",
                 "produces": [
@@ -108,7 +110,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/batch-generate/{task_id}/status": {
+        "/batch-generate/{task_id}/status": {
             "get": {
                 "description": "Возвращает текущий статус пакетной генерации",
                 "produces": [
@@ -143,7 +145,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/file-config/output-path": {
+        "/file-config/output-path": {
             "get": {
                 "description": "Возвращает текущий путь, куда сохраняются сгенерированные файлы",
                 "produces": [
@@ -158,12 +160,6 @@ const docTemplate = `{
                         "description": "Текущий путь",
                         "schema": {
                             "$ref": "#/definitions/models.FileConfig"
-                        }
-                    },
-                    "500": {
-                        "description": "Ошибка сервера",
-                        "schema": {
-                            "type": "string"
                         }
                     }
                 }
@@ -213,7 +209,89 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/status": {
+        "/files": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "File Management"
+                ],
+                "summary": "Список файлов в папке вывода",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/generator.FileInfo"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Не удалось прочитать папку",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/files/{filename}": {
+            "delete": {
+                "description": "Удаляет файл из текущей папки вывода, не с конечного SSH-сервера. Имя без каталогов.",
+                "tags": [
+                    "File Management"
+                ],
+                "summary": "Удалить созданный файл",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Имя файла",
+                        "name": "filename",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Файл удалён; тело ответа пустое"
+                    },
+                    "400": {
+                        "description": "Пустое имя",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Ошибка удаления, включая отсутствующий файл",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/monitoring/machine": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "Метрики машины за последний час",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/monitor.History"
+                        }
+                    }
+                }
+            }
+        },
+        "/status": {
             "get": {
                 "description": "Возвращает статус работы сервера",
                 "produces": [
@@ -233,7 +311,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/tasks": {
+        "/tasks": {
             "get": {
                 "produces": [
                     "application/json"
@@ -255,7 +333,691 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/version": {
+        "/validation/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "202 подтверждает запрос отмены. Дождитесь running=false. Автоматическое сканирование отключается отдельно через config.auto_enabled=false после остановки.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation"
+                ],
+                "summary": "Запросить остановку проверки",
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/validation.MessageResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/config": {
+            "get": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "password, private_key и passphrase отсутствуют в ответе. Флаги has_* показывают наличие сохранённых секретов. До первой настройки возвращается профиль с пустым host и folders.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation Settings"
+                ],
+                "summary": "Получить сохранённый SSH-профиль и правила проверки",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.Config"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Полная замена настроек, не PATCH. Пустые секреты сохраняют прежние; для нового private_key пустой passphrase означает ключ без пароля. Требуются IP, папки и независимо подтверждённый SHA256-отпечаток. office_versions поддерживает несколько профилей; все версии выбираются передачей семи значений. Изменение запрещено во время проверки. Секреты в ответ не возвращаются; актуальные has_* перечитайте через GET /validation/config.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation Settings"
+                ],
+                "summary": "Сохранить SSH-профиль и правила проверки",
+                "parameters": [
+                    {
+                        "description": "Полный профиль; has_* не управляют сохранением секретов",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/validation.Config"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.Config"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/export": {
+            "get": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "По одной строке на check, фильтры UI не применяются. Результаты без checks не попадают в CSV. Ошибки возвращаются как application/json.",
+                "produces": [
+                    "text/csv"
+                ],
+                "tags": [
+                    "Validation"
+                ],
+                "summary": "Скачать CSV по результатам текущего профиля",
+                "responses": {
+                    "200": {
+                        "description": "CSV UTF-8 с заголовком",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "type": "string",
+                                "description": "attachment; filename=validation-results.csv"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/fingerprint": {
+            "post": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Не отправляет SSH-пароль и не сохраняет профиль. SHA256 необходимо независимо сверить с администратором перед сохранением: сетевое получение не подтверждает подлинность сервера. Если port=0, используется 22.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation Settings"
+                ],
+                "summary": "Получить наблюдаемый отпечаток SSH-сервера",
+                "parameters": [
+                    {
+                        "description": "Адрес и SSH-порт",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/validation.FingerprintRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.FingerprintResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/results": {
+            "get": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Массив без серверной пагинации. Каждый checks содержит отдельный профиль и версию валидатора. invalid означает несоответствие профилю, не обязательно повреждение. source_status=not_checked означает неизвестную исходную валидность. Оригиналы на SSH-сервере не меняются.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation"
+                ],
+                "summary": "Последние результаты по файлам текущего профиля",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/validation.Result"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/retry": {
+            "post": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Сбрасывает кеш результата по ID из /validation/results и запускает сканирование сохранённого профиля. Другие новые или изменённые файлы также могут быть проверены. Неизвестный ID возвращает 400.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation"
+                ],
+                "summary": "Повторить проверку выбранного файла",
+                "parameters": [
+                    {
+                        "description": "ID результата",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/validation.RetryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/validation.MessageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/scan": {
+            "post": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Используется только сохранённый профиль. 202 означает принятие запуска, не успешное завершение: опрашивайте /validation/status и /validation/results. Файлы с прежними размером, mtime и правилами пропускаются. Параллельный запуск запрещён.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation"
+                ],
+                "summary": "Начать проверку файлов",
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/validation.MessageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/session": {
+            "get": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation Auth"
+                ],
+                "summary": "Проверить текущую сессию",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.SessionResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Устанавливает HttpOnly SameSite=Strict cookie validation_session на 8 часов для /api/v1/validation. Secure управляется VALIDATION_COOKIE_SECURE. Вместо сессии можно использовать Authorize с Bearer-токеном. Тело запроса ограничено 64 КиБ; межсайтовые изменяющие запросы запрещены. Перезапуск сервера инвалидирует сессии. При отключённом разделе все его маршруты возвращают 503.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation Auth"
+                ],
+                "summary": "Войти по токену администратора",
+                "parameters": [
+                    {
+                        "description": "Токен администратора, не токен worker",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/validation.SessionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.SessionResponse"
+                        },
+                        "headers": {
+                            "Set-Cookie": {
+                                "type": "string",
+                                "description": "HttpOnly-cookie validation_session"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Удаляет cookie браузера. Не отзывает токен администратора и не удаляет его из Authorize в Swagger UI.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation Auth"
+                ],
+                "summary": "Выйти из cookie-сессии",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.SessionResponse"
+                        },
+                        "headers": {
+                            "Set-Cookie": {
+                                "type": "string",
+                                "description": "Удаление validation_session"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/status": {
+            "get": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Счётчики относятся к последним результатам текущего профиля. Текущий запуск хранится в памяти, результаты в БД. worker_available=false не превращает документы в невалидные.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation"
+                ],
+                "summary": "Статус сканирования и готовность валидаторов",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.Status"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/validation/test": {
+            "post": {
+                "security": [
+                    {
+                        "ValidationBearer": []
+                    }
+                ],
+                "description": "Проверяет сохранённый профиль, не значения несохранённой формы. Ошибки отдельных папок: HTTP 200 и ok=false; общая ошибка SSH или профиля: 400. Файлы не валидируются.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Validation Settings"
+                ],
+                "summary": "Проверить сохранённое SSH/SFTP-подключение",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ConnectionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/validation.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/version": {
             "get": {
                 "produces": [
                     "application/json"
@@ -269,25 +1031,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/buildinfo.Info"
-                        }
-                    }
-                }
-            }
-        },
-        "/monitoring/machine": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "System"
-                ],
-                "summary": "Метрики машины за последний час",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/monitor.History"
                         }
                     }
                 }
@@ -312,6 +1055,23 @@ const docTemplate = `{
                 }
             }
         },
+        "generator.FileInfo": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "filename": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "size_mb": {
+                    "type": "number"
+                }
+            }
+        },
         "models.BatchGenerateRequest": {
             "type": "object",
             "properties": {
@@ -325,6 +1085,10 @@ const docTemplate = `{
                 },
                 "archive_password_mode": {
                     "type": "string",
+                    "enum": [
+                        "static",
+                        "dynamic"
+                    ],
                     "example": "static"
                 },
                 "count": {
@@ -345,15 +1109,27 @@ const docTemplate = `{
                 "file_types": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "binary",
+                            "text",
+                            "json",
+                            "pdf",
+                            "exe",
+                            "zip",
+                            "zip_password"
+                        ]
                     },
                     "example": [
-                        "binary",
-                        "json"
+                        "binary"
                     ]
                 },
                 "load_mode": {
                     "type": "string",
+                    "enum": [
+                        "uniform",
+                        "bursty"
+                    ],
                     "example": "bursty"
                 },
                 "malicious_types": {
@@ -376,6 +1152,12 @@ const docTemplate = `{
                 },
                 "mode": {
                     "type": "string",
+                    "enum": [
+                        "uniform",
+                        "bursty",
+                        "malicious",
+                        "mixed"
+                    ],
                     "example": "uniform"
                 },
                 "rate_per_minute": {
@@ -384,6 +1166,8 @@ const docTemplate = `{
                 },
                 "sample_percent": {
                     "type": "integer",
+                    "maximum": 100,
+                    "minimum": 0,
                     "example": 20
                 },
                 "size_mb": {
@@ -392,6 +1176,10 @@ const docTemplate = `{
                 },
                 "size_mode": {
                     "type": "string",
+                    "enum": [
+                        "fixed",
+                        "range"
+                    ],
                     "example": "range"
                 }
             }
@@ -600,18 +1388,351 @@ const docTemplate = `{
                     "type": "number"
                 }
             }
+        },
+        "validation.Check": {
+            "type": "object",
+            "properties": {
+                "details": {
+                    "type": "string"
+                },
+                "profile": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "validator": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "validation.Config": {
+            "type": "object",
+            "properties": {
+                "auth_method": {
+                    "type": "string",
+                    "enum": [
+                        "key",
+                        "password"
+                    ],
+                    "example": "password"
+                },
+                "auto_enabled": {
+                    "type": "boolean"
+                },
+                "fingerprint": {
+                    "type": "string"
+                },
+                "folders": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "/incoming",
+                        "/processed"
+                    ]
+                },
+                "has_passphrase": {
+                    "type": "boolean"
+                },
+                "has_password": {
+                    "type": "boolean"
+                },
+                "has_private_key": {
+                    "type": "boolean"
+                },
+                "host": {
+                    "type": "string",
+                    "example": "10.130.7.35"
+                },
+                "interval_seconds": {
+                    "type": "integer",
+                    "maximum": 86400,
+                    "minimum": 10,
+                    "example": 60
+                },
+                "max_file_mb": {
+                    "type": "integer",
+                    "maximum": 256,
+                    "minimum": 1,
+                    "example": 256
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Получатель"
+                },
+                "office_enabled": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "office_versions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "Office2007",
+                            "Office2010",
+                            "Office2013",
+                            "Office2016",
+                            "Office2019",
+                            "Office2021",
+                            "Microsoft365"
+                        ]
+                    },
+                    "example": [
+                        "Microsoft365"
+                    ]
+                },
+                "passphrase": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                },
+                "pdf_enabled": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "pdf_mode": {
+                    "type": "string",
+                    "enum": [
+                        "strict",
+                        "relaxed"
+                    ],
+                    "example": "strict"
+                },
+                "port": {
+                    "type": "integer",
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "example": 22
+                },
+                "private_key": {
+                    "type": "string"
+                },
+                "recursive": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "settle_seconds": {
+                    "type": "integer",
+                    "maximum": 300,
+                    "minimum": 1,
+                    "example": 15
+                },
+                "timeout_seconds": {
+                    "type": "integer",
+                    "maximum": 300,
+                    "minimum": 5,
+                    "example": 60
+                },
+                "username": {
+                    "type": "string",
+                    "example": "reader"
+                },
+                "workers": {
+                    "type": "integer",
+                    "maximum": 4,
+                    "minimum": 1,
+                    "example": 2
+                }
+            }
+        },
+        "validation.ConnectionResponse": {
+            "type": "object",
+            "properties": {
+                "folders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/validation.FolderCheck"
+                    }
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "validation.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                }
+            }
+        },
+        "validation.FingerprintRequest": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "type": "string",
+                    "example": "10.130.7.35"
+                },
+                "port": {
+                    "type": "integer",
+                    "example": 22
+                }
+            }
+        },
+        "validation.FingerprintResponse": {
+            "type": "object",
+            "properties": {
+                "fingerprint": {
+                    "type": "string"
+                }
+            }
+        },
+        "validation.FolderCheck": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "validation.MessageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "validation.Result": {
+            "type": "object",
+            "properties": {
+                "checked_at": {
+                    "type": "string"
+                },
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/validation.Check"
+                    }
+                },
+                "format": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "mtime": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "source_status": {
+                    "type": "string"
+                },
+                "source_task_id": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "validation.RetryRequest": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
+        "validation.SessionRequest": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string",
+                    "example": "\u003cVALIDATION_ADMIN_TOKEN\u003e"
+                }
+            }
+        },
+        "validation.SessionResponse": {
+            "type": "object",
+            "properties": {
+                "authenticated": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "validation.Status": {
+            "type": "object",
+            "properties": {
+                "checked": {
+                    "type": "integer"
+                },
+                "counts": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_finished": {
+                    "type": "string"
+                },
+                "last_started": {
+                    "type": "string"
+                },
+                "queued": {
+                    "type": "integer"
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "scanned": {
+                    "type": "integer"
+                },
+                "worker_available": {
+                    "type": "boolean"
+                },
+                "worker_error": {
+                    "type": "string"
+                }
+            }
+        }
+    },
+    "securityDefinitions": {
+        "ValidationBearer": {
+            "description": "Введите Bearer и токен администратора через пробел. Не используйте VALIDATION_WORKER_TOKEN. Cookie-сессия является альтернативой; Swagger 2.0 не описывает cookie-auth отдельной схемой.",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
         }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.0.0",
-	Host:             "localhost:8080",
+	Version:          "1.1.0",
+	Host:             "",
 	BasePath:         "/api/v1",
-	Schemes:          []string{"http"},
+	Schemes:          []string{},
 	Title:            "File Generator API",
-	Description:      "API для управления генерацией файлов",
+	Description:      "Генерация файлов, мониторинг задач и машины, проверка документов на конечном SSH/SFTP-сервере. Адрес и протокол API берутся из адреса открытого Swagger UI.\nДля /validation/* нажмите Authorize и введите Bearer <VALIDATION_ADMIN_TOKEN>. Также поддерживается HttpOnly-cookie после POST /validation/session. Генерационные API не защищены этим токеном. Используйте HTTPS или SSH-туннель для передачи секретов.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

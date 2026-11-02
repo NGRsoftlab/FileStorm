@@ -192,16 +192,16 @@ type BatchGenerateRequest struct {
 	DurationHours       float64  `json:"duration_hours,omitempty" example:"2.0"`
 	RatePerMinute       int      `json:"rate_per_minute" example:"5"`
 	FileType            string   `json:"file_type" example:"binary"`
-	FileTypes           []string `json:"file_types,omitempty" example:"binary,json"`
+	FileTypes           []string `json:"file_types,omitempty" example:"binary" enums:"binary,text,json,pdf,exe,zip,zip_password"`
 	MaliciousTypes      []string `json:"malicious_types,omitempty" example:"docx,pdf"`
-	Mode                string   `json:"mode,omitempty" example:"uniform"`
+	Mode                string   `json:"mode,omitempty" example:"uniform" enums:"uniform,bursty,malicious,mixed"`
 	ArchiveDepth        int      `json:"archive_depth,omitempty" example:"1"`
 	ArchivePassword     string   `json:"archive_password,omitempty" example:"password"`
-	ArchivePasswordMode string   `json:"archive_password_mode,omitempty" example:"static"`
+	ArchivePasswordMode string   `json:"archive_password_mode,omitempty" example:"static" enums:"static,dynamic"`
 	Count               int      `json:"count,omitempty"`
-	LoadMode            string   `json:"load_mode,omitempty" example:"bursty"`
-	SizeMode            string   `json:"size_mode,omitempty" example:"range"`
-	SamplePercent       int      `json:"sample_percent" example:"20"`
+	LoadMode            string   `json:"load_mode,omitempty" example:"bursty" enums:"uniform,bursty"`
+	SizeMode            string   `json:"size_mode,omitempty" example:"range" enums:"fixed,range"`
+	SamplePercent       int      `json:"sample_percent" example:"20" minimum:"0" maximum:"100"`
 }
 
 // BatchGenerateResponse ответ после пакетной генерации

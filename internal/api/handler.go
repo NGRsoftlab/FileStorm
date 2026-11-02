@@ -1,20 +1,14 @@
 package api
 
 // @title File Generator API
-// @version 1.0.0
-// @description API для управления генерацией файлов
-// @termsOfService http://swagger.io/terms/
-
-// @contact.name API Support
-// @contact.url http://www.swagger.io/support
-// @contact.email support@example.com
-
-// @license.name Apache 2.0
-// @license.url http://www.apache.org/licenses/LICENSE-2.0.html
-
-// @host localhost:8080
+// @version 1.1.0
+// @description Генерация файлов, мониторинг задач и машины, проверка документов на конечном SSH/SFTP-сервере. Адрес и протокол API берутся из адреса открытого Swagger UI.
+// @description Для /validation/* нажмите Authorize и введите Bearer <VALIDATION_ADMIN_TOKEN>. Также поддерживается HttpOnly-cookie после POST /validation/session. Генерационные API не защищены этим токеном. Используйте HTTPS или SSH-туннель для передачи секретов.
 // @BasePath /api/v1
-// @schemes http
+// @securityDefinitions.apikey ValidationBearer
+// @in header
+// @name Authorization
+// @description Введите Bearer и токен администратора через пробел. Не используйте VALIDATION_WORKER_TOKEN. Cookie-сессия является альтернативой; Swagger 2.0 не описывает cookie-auth отдельной схемой.
 
 import (
 	"context"
@@ -74,7 +68,7 @@ func (h *Handler) MachineMetricsHandler(w http.ResponseWriter, r *http.Request) 
 // @Tags System
 // @Produce text/plain
 // @Success 200 {string} string "Server is running"
-// @Router /api/v1/status [get]
+// @Router /status [get]
 func (h *Handler) StatusHandler(w http.ResponseWriter, r *http.Request) {
 	log.Println("[DEBUG] StatusHandler called")
 	w.Write([]byte("Server is running"))
@@ -85,7 +79,7 @@ func (h *Handler) StatusHandler(w http.ResponseWriter, r *http.Request) {
 // @Tags Generation
 // @Produce json
 // @Success 200 {array} models.GenerationTask
-// @Router /api/v1/tasks [get]
+// @Router /tasks [get]
 func (h *Handler) ListTasksHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
@@ -97,13 +91,20 @@ func (h *Handler) ListTasksHandler(w http.ResponseWriter, r *http.Request) {
 // @Tags System
 // @Produce json
 // @Success 200 {object} buildinfo.Info
-// @Router /api/v1/version [get]
+// @Router /version [get]
 func (h *Handler) BuildInfoHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(buildinfo.Current())
 }
 
+// ListFilesHandler lists files currently present in the output directory.
+// @Summary Список файлов в папке вывода
+// @Tags File Management
+// @Produce json
+// @Success 200 {array} generator.FileInfo
+// @Failure 500 {string} string "Не удалось прочитать папку"
+// @Router /files [get]
 func (h *Handler) ListFilesHandler(w http.ResponseWriter, r *http.Request) {
 	files, err := h.generator.ListFiles()
 	if err != nil {
@@ -116,6 +117,15 @@ func (h *Handler) ListFilesHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(files)
 }
 
+// DeleteFileHandler removes a file from the output directory.
+// @Summary Удалить созданный файл
+// @Description Удаляет файл из текущей папки вывода, не с конечного SSH-сервера. Имя без каталогов.
+// @Tags File Management
+// @Param filename path string true "Имя файла"
+// @Success 200 "Файл удалён; тело ответа пустое"
+// @Failure 400 {string} string "Пустое имя"
+// @Failure 500 {string} string "Ошибка удаления, включая отсутствующий файл"
+// @Router /files/{filename} [delete]
 func (h *Handler) DeleteFileHandler(w http.ResponseWriter, r *http.Request) {
 	filename := mux.Vars(r)["filename"]
 	if filename == "" {
@@ -134,7 +144,7 @@ func (h *Handler) DeleteFileHandler(w http.ResponseWriter, r *http.Request) {
 
 // BatchGenerateHandler BatchGenerate godoc
 // @Summary Запуск пакетной генерации файлов
-// @Description Инициирует процесс генерации файлов с заданными параметрами
+// @Description Асинхронный запуск: uniform (один формат/размер), bursty (случайные форматы/размеры/интервалы), malicious (побайтовые копии образцов), mixed (синтетика и образцы). Для образцов задайте malicious_types; размеры применяются только к синтетике. count имеет приоритет над duration_minutes × rate_per_minute. Старое duration_hours поддерживается, если duration_minutes не задано. В mixed sample_percent задаёт долю образцов, load_mode и size_mode управляют подачей и размером. Размеры в МиБ, допускаются дробные значения в пределах серверного конфига. Архивы: глубина 1–5, static требует пароль, dynamic выбирает его из списка. Задачи хранятся до перезапуска процесса.
 // @Tags Generation
 // @Accept json
 // @Produce json
@@ -142,12 +152,16 @@ func (h *Handler) DeleteFileHandler(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} models.BatchGenerateResponse "Успешный запуск генерации"
 // @Failure 400 {string} string "Ошибка валидации параметров"
 // @Failure 500 {string} string "Внутренняя ошибка сервера"
-// @Router /api/v1/batch-generate [post]
+// @Router /batch-generate [post]
 func (h *Handler) BatchGenerateHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 
+	// @Summary CORS preflight для генерации
+	// @Tags Generation
+	// @Success 200 "Пустой ответ с CORS-заголовками"
+	// @Router /batch-generate [options]
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)
 		return
@@ -307,7 +321,7 @@ func requestContainsPasswordArchive(fileTypes []string) bool {
 // @Param task_id path string true "ID задачи генерации"
 // @Success 200 {object} map[string]string "Задача отменена"
 // @Failure 404 {string} string "Задача не найдена"
-// @Router /api/v1/batch-generate/{task_id}/cancel [post]
+// @Router /batch-generate/{task_id}/cancel [post]
 func (h *Handler) CancelGenerationHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	taskID := vars["task_id"]
@@ -333,7 +347,7 @@ func (h *Handler) CancelGenerationHandler(w http.ResponseWriter, r *http.Request
 // @Param task_id path string true "ID задачи генерации"
 // @Success 200 {object} models.GenerationTask "Статус задачи"
 // @Failure 404 {string} string "Задача не найдена"
-// @Router /api/v1/batch-generate/{task_id}/status [get]
+// @Router /batch-generate/{task_id}/status [get]
 func (h *Handler) GetGenerationStatusHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	taskID := vars["task_id"]
@@ -355,8 +369,7 @@ func (h *Handler) GetGenerationStatusHandler(w http.ResponseWriter, r *http.Requ
 // @Tags File Management
 // @Produce json
 // @Success 200 {object} models.FileConfig "Текущий путь"
-// @Failure 500 {string} string "Ошибка сервера"
-// @Router /api/v1/file-config/output-path [get]
+// @Router /file-config/output-path [get]
 func (h *Handler) GetOutputPathHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
@@ -378,7 +391,7 @@ func (h *Handler) GetOutputPathHandler(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} models.FileConfig "Обновлённый путь"
 // @Failure 400 {string} string "Некорректный запрос"
 // @Failure 500 {string} string "Ошибка создания директории"
-// @Router /api/v1/file-config/output-path [put]
+// @Router /file-config/output-path [put]
 func (h *Handler) SetOutputPathHandler(w http.ResponseWriter, r *http.Request) {
 	var req models.SetOutputPathRequest
 

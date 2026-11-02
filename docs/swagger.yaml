@@ -11,6 +11,17 @@ definitions:
       version:
         type: string
     type: object
+  generator.FileInfo:
+    properties:
+      created_at:
+        type: string
+      filename:
+        type: string
+      path:
+        type: string
+      size_mb:
+        type: number
+    type: object
   models.BatchGenerateRequest:
     properties:
       archive_depth:
@@ -20,6 +31,9 @@ definitions:
         example: password
         type: string
       archive_password_mode:
+        enum:
+        - static
+        - dynamic
         example: static
         type: string
       count:
@@ -36,11 +50,21 @@ definitions:
       file_types:
         example:
         - binary
-        - json
         items:
+          enum:
+          - binary
+          - text
+          - json
+          - pdf
+          - exe
+          - zip
+          - zip_password
           type: string
         type: array
       load_mode:
+        enum:
+        - uniform
+        - bursty
         example: bursty
         type: string
       malicious_types:
@@ -57,6 +81,11 @@ definitions:
         example: 0.1
         type: number
       mode:
+        enum:
+        - uniform
+        - bursty
+        - malicious
+        - mixed
         example: uniform
         type: string
       rate_per_minute:
@@ -64,11 +93,16 @@ definitions:
         type: integer
       sample_percent:
         example: 20
+        maximum: 100
+        minimum: 0
         type: integer
       size_mb:
         example: 10
         type: number
       size_mode:
+        enum:
+        - fixed
+        - range
         example: range
         type: string
     type: object
@@ -207,25 +241,259 @@ definitions:
       write_ms:
         type: number
     type: object
-host: localhost:8080
+  validation.Check:
+    properties:
+      details:
+        type: string
+      profile:
+        type: string
+      status:
+        type: string
+      validator:
+        type: string
+      version:
+        type: string
+    type: object
+  validation.Config:
+    properties:
+      auth_method:
+        enum:
+        - key
+        - password
+        example: password
+        type: string
+      auto_enabled:
+        type: boolean
+      fingerprint:
+        type: string
+      folders:
+        example:
+        - /incoming
+        - /processed
+        items:
+          type: string
+        type: array
+      has_passphrase:
+        type: boolean
+      has_password:
+        type: boolean
+      has_private_key:
+        type: boolean
+      host:
+        example: 10.130.7.35
+        type: string
+      interval_seconds:
+        example: 60
+        maximum: 86400
+        minimum: 10
+        type: integer
+      max_file_mb:
+        example: 256
+        maximum: 256
+        minimum: 1
+        type: integer
+      name:
+        example: Получатель
+        type: string
+      office_enabled:
+        example: true
+        type: boolean
+      office_versions:
+        example:
+        - Microsoft365
+        items:
+          enum:
+          - Office2007
+          - Office2010
+          - Office2013
+          - Office2016
+          - Office2019
+          - Office2021
+          - Microsoft365
+          type: string
+        type: array
+      passphrase:
+        type: string
+      password:
+        type: string
+      pdf_enabled:
+        example: true
+        type: boolean
+      pdf_mode:
+        enum:
+        - strict
+        - relaxed
+        example: strict
+        type: string
+      port:
+        example: 22
+        maximum: 65535
+        minimum: 1
+        type: integer
+      private_key:
+        type: string
+      recursive:
+        example: true
+        type: boolean
+      settle_seconds:
+        example: 15
+        maximum: 300
+        minimum: 1
+        type: integer
+      timeout_seconds:
+        example: 60
+        maximum: 300
+        minimum: 5
+        type: integer
+      username:
+        example: reader
+        type: string
+      workers:
+        example: 2
+        maximum: 4
+        minimum: 1
+        type: integer
+    type: object
+  validation.ConnectionResponse:
+    properties:
+      folders:
+        items:
+          $ref: '#/definitions/validation.FolderCheck'
+        type: array
+      ok:
+        type: boolean
+    type: object
+  validation.ErrorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  validation.FingerprintRequest:
+    properties:
+      host:
+        example: 10.130.7.35
+        type: string
+      port:
+        example: 22
+        type: integer
+    type: object
+  validation.FingerprintResponse:
+    properties:
+      fingerprint:
+        type: string
+    type: object
+  validation.FolderCheck:
+    properties:
+      error:
+        type: string
+      ok:
+        type: boolean
+      path:
+        type: string
+    type: object
+  validation.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  validation.Result:
+    properties:
+      checked_at:
+        type: string
+      checks:
+        items:
+          $ref: '#/definitions/validation.Check'
+        type: array
+      format:
+        type: string
+      id:
+        type: string
+      mtime:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+      source_status:
+        type: string
+      source_task_id:
+        type: string
+      status:
+        type: string
+    type: object
+  validation.RetryRequest:
+    properties:
+      id:
+        type: string
+    type: object
+  validation.SessionRequest:
+    properties:
+      token:
+        example: <VALIDATION_ADMIN_TOKEN>
+        type: string
+    type: object
+  validation.SessionResponse:
+    properties:
+      authenticated:
+        type: boolean
+    type: object
+  validation.Status:
+    properties:
+      checked:
+        type: integer
+      counts:
+        additionalProperties:
+          type: integer
+        type: object
+      last_error:
+        type: string
+      last_finished:
+        type: string
+      last_started:
+        type: string
+      queued:
+        type: integer
+      running:
+        type: boolean
+      scanned:
+        type: integer
+      worker_available:
+        type: boolean
+      worker_error:
+        type: string
+    type: object
 info:
-  contact:
-    email: support@example.com
-    name: API Support
-    url: http://www.swagger.io/support
-  description: API для управления генерацией файлов
-  license:
-    name: Apache 2.0
-    url: http://www.apache.org/licenses/LICENSE-2.0.html
-  termsOfService: http://swagger.io/terms/
+  contact: {}
+  description: |-
+    Генерация файлов, мониторинг задач и машины, проверка документов на конечном SSH/SFTP-сервере. Адрес и протокол API берутся из адреса открытого Swagger UI.
+    Для /validation/* нажмите Authorize и введите Bearer <VALIDATION_ADMIN_TOKEN>. Также поддерживается HttpOnly-cookie после POST /validation/session. Генерационные API не защищены этим токеном. Используйте HTTPS или SSH-туннель для передачи секретов.
   title: File Generator API
-  version: 1.0.0
+  version: 1.1.0
 paths:
-  /api/v1/batch-generate:
+  /batch-generate:
+    options:
+      responses:
+        "200":
+          description: Пустой ответ с CORS-заголовками
+      summary: CORS preflight для генерации
+      tags:
+      - Generation
     post:
       consumes:
       - application/json
-      description: Инициирует процесс генерации файлов с заданными параметрами
+      description: 'Асинхронный запуск: uniform (один формат/размер), bursty (случайные
+        форматы/размеры/интервалы), malicious (побайтовые копии образцов), mixed (синтетика
+        и образцы). Для образцов задайте malicious_types; размеры применяются только
+        к синтетике. count имеет приоритет над duration_minutes × rate_per_minute.
+        Старое duration_hours поддерживается, если duration_minutes не задано. В mixed
+        sample_percent задаёт долю образцов, load_mode и size_mode управляют подачей
+        и размером. Размеры в МиБ, допускаются дробные значения в пределах серверного
+        конфига. Архивы: глубина 1–5, static требует пароль, dynamic выбирает его
+        из списка. Задачи хранятся до перезапуска процесса.'
       parameters:
       - description: Параметры генерации
         in: body
@@ -251,7 +519,7 @@ paths:
       summary: Запуск пакетной генерации файлов
       tags:
       - Generation
-  /api/v1/batch-generate/{task_id}/cancel:
+  /batch-generate/{task_id}/cancel:
     post:
       description: Прерывает выполнение пакетной генерации по ID задачи
       parameters:
@@ -276,7 +544,7 @@ paths:
       summary: Отмена генерации
       tags:
       - Generation
-  /api/v1/batch-generate/{task_id}/status:
+  /batch-generate/{task_id}/status:
     get:
       description: Возвращает текущий статус пакетной генерации
       parameters:
@@ -299,7 +567,7 @@ paths:
       summary: Статус генерации
       tags:
       - Generation
-  /api/v1/file-config/output-path:
+  /file-config/output-path:
     get:
       description: Возвращает текущий путь, куда сохраняются сгенерированные файлы
       produces:
@@ -309,10 +577,6 @@ paths:
           description: Текущий путь
           schema:
             $ref: '#/definitions/models.FileConfig'
-        "500":
-          description: Ошибка сервера
-          schema:
-            type: string
       summary: Получить текущий путь для генерации файлов
       tags:
       - File Management
@@ -346,7 +610,61 @@ paths:
       summary: Установить новый путь для генерации файлов
       tags:
       - File Management
-  /api/v1/status:
+  /files:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/generator.FileInfo'
+            type: array
+        "500":
+          description: Не удалось прочитать папку
+          schema:
+            type: string
+      summary: Список файлов в папке вывода
+      tags:
+      - File Management
+  /files/{filename}:
+    delete:
+      description: Удаляет файл из текущей папки вывода, не с конечного SSH-сервера.
+        Имя без каталогов.
+      parameters:
+      - description: Имя файла
+        in: path
+        name: filename
+        required: true
+        type: string
+      responses:
+        "200":
+          description: Файл удалён; тело ответа пустое
+        "400":
+          description: Пустое имя
+          schema:
+            type: string
+        "500":
+          description: Ошибка удаления, включая отсутствующий файл
+          schema:
+            type: string
+      summary: Удалить созданный файл
+      tags:
+      - File Management
+  /monitoring/machine:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/monitor.History'
+      summary: Метрики машины за последний час
+      tags:
+      - System
+  /status:
     get:
       description: Возвращает статус работы сервера
       produces:
@@ -359,7 +677,7 @@ paths:
       summary: Проверка статуса сервера
       tags:
       - System
-  /api/v1/tasks:
+  /tasks:
     get:
       produces:
       - application/json
@@ -373,7 +691,470 @@ paths:
       summary: Список задач текущего процесса сервера
       tags:
       - Generation
-  /api/v1/version:
+  /validation/cancel:
+    post:
+      description: 202 подтверждает запрос отмены. Дождитесь running=false. Автоматическое
+        сканирование отключается отдельно через config.auto_enabled=false после остановки.
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/validation.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Запросить остановку проверки
+      tags:
+      - Validation
+  /validation/config:
+    get:
+      description: password, private_key и passphrase отсутствуют в ответе. Флаги
+        has_* показывают наличие сохранённых секретов. До первой настройки возвращается
+        профиль с пустым host и folders.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/validation.Config'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Получить сохранённый SSH-профиль и правила проверки
+      tags:
+      - Validation Settings
+    put:
+      consumes:
+      - application/json
+      description: Полная замена настроек, не PATCH. Пустые секреты сохраняют прежние;
+        для нового private_key пустой passphrase означает ключ без пароля. Требуются
+        IP, папки и независимо подтверждённый SHA256-отпечаток. office_versions поддерживает
+        несколько профилей; все версии выбираются передачей семи значений. Изменение
+        запрещено во время проверки. Секреты в ответ не возвращаются; актуальные has_*
+        перечитайте через GET /validation/config.
+      parameters:
+      - description: Полный профиль; has_* не управляют сохранением секретов
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/validation.Config'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/validation.Config'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Сохранить SSH-профиль и правила проверки
+      tags:
+      - Validation Settings
+  /validation/export:
+    get:
+      description: По одной строке на check, фильтры UI не применяются. Результаты
+        без checks не попадают в CSV. Ошибки возвращаются как application/json.
+      produces:
+      - text/csv
+      responses:
+        "200":
+          description: CSV UTF-8 с заголовком
+          headers:
+            Content-Disposition:
+              description: attachment; filename=validation-results.csv
+              type: string
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Скачать CSV по результатам текущего профиля
+      tags:
+      - Validation
+  /validation/fingerprint:
+    post:
+      consumes:
+      - application/json
+      description: 'Не отправляет SSH-пароль и не сохраняет профиль. SHA256 необходимо
+        независимо сверить с администратором перед сохранением: сетевое получение
+        не подтверждает подлинность сервера. Если port=0, используется 22.'
+      parameters:
+      - description: Адрес и SSH-порт
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/validation.FingerprintRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/validation.FingerprintResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Получить наблюдаемый отпечаток SSH-сервера
+      tags:
+      - Validation Settings
+  /validation/results:
+    get:
+      description: Массив без серверной пагинации. Каждый checks содержит отдельный
+        профиль и версию валидатора. invalid означает несоответствие профилю, не обязательно
+        повреждение. source_status=not_checked означает неизвестную исходную валидность.
+        Оригиналы на SSH-сервере не меняются.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/validation.Result'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Последние результаты по файлам текущего профиля
+      tags:
+      - Validation
+  /validation/retry:
+    post:
+      consumes:
+      - application/json
+      description: Сбрасывает кеш результата по ID из /validation/results и запускает
+        сканирование сохранённого профиля. Другие новые или изменённые файлы также
+        могут быть проверены. Неизвестный ID возвращает 400.
+      parameters:
+      - description: ID результата
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/validation.RetryRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/validation.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Повторить проверку выбранного файла
+      tags:
+      - Validation
+  /validation/scan:
+    post:
+      description: 'Используется только сохранённый профиль. 202 означает принятие
+        запуска, не успешное завершение: опрашивайте /validation/status и /validation/results.
+        Файлы с прежними размером, mtime и правилами пропускаются. Параллельный запуск
+        запрещён.'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/validation.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Начать проверку файлов
+      tags:
+      - Validation
+  /validation/session:
+    delete:
+      description: Удаляет cookie браузера. Не отзывает токен администратора и не
+        удаляет его из Authorize в Swagger UI.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            Set-Cookie:
+              description: Удаление validation_session
+              type: string
+          schema:
+            $ref: '#/definitions/validation.SessionResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Выйти из cookie-сессии
+      tags:
+      - Validation Auth
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/validation.SessionResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Проверить текущую сессию
+      tags:
+      - Validation Auth
+    post:
+      consumes:
+      - application/json
+      description: Устанавливает HttpOnly SameSite=Strict cookie validation_session
+        на 8 часов для /api/v1/validation. Secure управляется VALIDATION_COOKIE_SECURE.
+        Вместо сессии можно использовать Authorize с Bearer-токеном. Тело запроса
+        ограничено 64 КиБ; межсайтовые изменяющие запросы запрещены. Перезапуск сервера
+        инвалидирует сессии. При отключённом разделе все его маршруты возвращают 503.
+      parameters:
+      - description: Токен администратора, не токен worker
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/validation.SessionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            Set-Cookie:
+              description: HttpOnly-cookie validation_session
+              type: string
+          schema:
+            $ref: '#/definitions/validation.SessionResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      summary: Войти по токену администратора
+      tags:
+      - Validation Auth
+  /validation/status:
+    get:
+      description: Счётчики относятся к последним результатам текущего профиля. Текущий
+        запуск хранится в памяти, результаты в БД. worker_available=false не превращает
+        документы в невалидные.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/validation.Status'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Статус сканирования и готовность валидаторов
+      tags:
+      - Validation
+  /validation/test:
+    post:
+      description: 'Проверяет сохранённый профиль, не значения несохранённой формы.
+        Ошибки отдельных папок: HTTP 200 и ok=false; общая ошибка SSH или профиля:
+        400. Файлы не валидируются.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/validation.ConnectionResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/validation.ErrorResponse'
+      security:
+      - ValidationBearer: []
+      summary: Проверить сохранённое SSH/SFTP-подключение
+      tags:
+      - Validation Settings
+  /version:
     get:
       produces:
       - application/json
@@ -385,18 +1166,12 @@ paths:
       summary: Версия текущей сборки
       tags:
       - System
-  /monitoring/machine:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/monitor.History'
-      summary: Метрики машины за последний час
-      tags:
-      - System
-schemes:
-- http
+securityDefinitions:
+  ValidationBearer:
+    description: Введите Bearer и токен администратора через пробел. Не используйте
+      VALIDATION_WORKER_TOKEN. Cookie-сессия является альтернативой; Swagger 2.0 не
+      описывает cookie-auth отдельной схемой.
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

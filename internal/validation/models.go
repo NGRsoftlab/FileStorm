@@ -12,11 +12,11 @@ import (
 var OfficeVersions = []string{"Office2007", "Office2010", "Office2013", "Office2016", "Office2019", "Office2021", "Microsoft365"}
 
 type Config struct {
-	Name            string   `json:"name"`
-	Host            string   `json:"host"`
-	Port            int      `json:"port"`
-	Username        string   `json:"username"`
-	AuthMethod      string   `json:"auth_method"`
+	Name            string   `json:"name" example:"Получатель"`
+	Host            string   `json:"host" example:"10.130.7.35"`
+	Port            int      `json:"port" example:"22" minimum:"1" maximum:"65535"`
+	Username        string   `json:"username" example:"reader"`
+	AuthMethod      string   `json:"auth_method" example:"password" enums:"key,password"`
 	Password        string   `json:"password,omitempty"`
 	PrivateKey      string   `json:"private_key,omitempty"`
 	Passphrase      string   `json:"passphrase,omitempty"`
@@ -24,18 +24,18 @@ type Config struct {
 	HasPrivateKey   bool     `json:"has_private_key"`
 	HasPassphrase   bool     `json:"has_passphrase"`
 	Fingerprint     string   `json:"fingerprint"`
-	Folders         []string `json:"folders"`
-	Recursive       bool     `json:"recursive"`
-	PDFEnabled      bool     `json:"pdf_enabled"`
-	PDFMode         string   `json:"pdf_mode"`
-	OfficeEnabled   bool     `json:"office_enabled"`
-	OfficeVersions  []string `json:"office_versions"`
+	Folders         []string `json:"folders" example:"/incoming,/processed" minItems:"1" maxItems:"20"`
+	Recursive       bool     `json:"recursive" example:"true"`
+	PDFEnabled      bool     `json:"pdf_enabled" example:"true"`
+	PDFMode         string   `json:"pdf_mode" example:"strict" enums:"strict,relaxed"`
+	OfficeEnabled   bool     `json:"office_enabled" example:"true"`
+	OfficeVersions  []string `json:"office_versions" example:"Microsoft365" enums:"Office2007,Office2010,Office2013,Office2016,Office2019,Office2021,Microsoft365"`
 	AutoEnabled     bool     `json:"auto_enabled"`
-	IntervalSeconds int      `json:"interval_seconds"`
-	SettleSeconds   int      `json:"settle_seconds"`
-	MaxFileMB       int      `json:"max_file_mb"`
-	Workers         int      `json:"workers"`
-	TimeoutSeconds  int      `json:"timeout_seconds"`
+	IntervalSeconds int      `json:"interval_seconds" example:"60" minimum:"10" maximum:"86400"`
+	SettleSeconds   int      `json:"settle_seconds" example:"15" minimum:"1" maximum:"300"`
+	MaxFileMB       int      `json:"max_file_mb" example:"256" minimum:"1" maximum:"256"`
+	Workers         int      `json:"workers" example:"2" minimum:"1" maximum:"4"`
+	TimeoutSeconds  int      `json:"timeout_seconds" example:"60" minimum:"5" maximum:"300"`
 }
 
 func DefaultConfig() Config {
