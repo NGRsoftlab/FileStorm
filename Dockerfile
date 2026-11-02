@@ -11,7 +11,9 @@ RUN go mod download
 COPY . .
 
 # Собираем приложение
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o file-generator cmd/generator/main.go
+ARG APP_VERSION=dev
+ARG APP_COMMIT=unknown
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags "-X file-generator/internal/buildinfo.Version=${APP_VERSION} -X file-generator/internal/buildinfo.Commit=${APP_COMMIT} -X file-generator/internal/buildinfo.BuiltAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" -o file-generator ./cmd/generator
 
 # Финальный образ (остальная часть без изменений)
 FROM alpine:latest

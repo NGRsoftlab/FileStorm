@@ -5,5 +5,10 @@ Dockerfile
 .dockerignore
 *.log
 .env
+.env.*
 .DS_Store
 generated_files/
+validation-data/
+validation-secrets/
+.idea/
+validation-worker/

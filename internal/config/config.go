@@ -14,11 +14,11 @@ type Config struct {
 		Port string `yaml:"port"`
 	} `yaml:"server"`
 	Generator struct {
-		MinSizeMB               int    `yaml:"min_size_mb"`
-		MaxSizeMB               int    `yaml:"max_size_mb"`
-		OutputPath              string `yaml:"output_path"`
-		CreationDurationMinutes int    `yaml:"creation_duration_minutes"`
-		GenerationRatePerMinute int    `yaml:"generation_rate_per_minute"` // частота в минуту
+		MinSizeMB               float64 `yaml:"min_size_mb"`
+		MaxSizeMB               float64 `yaml:"max_size_mb"`
+		OutputPath              string  `yaml:"output_path"`
+		CreationDurationMinutes int     `yaml:"creation_duration_minutes"`
+		GenerationRatePerMinute int     `yaml:"generation_rate_per_minute"` // частота в минуту
 	} `yaml:"generator"`
 }
 

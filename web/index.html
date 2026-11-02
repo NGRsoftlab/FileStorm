@@ -4,77 +4,245 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>File Generator</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=20260910">
 </head>
 <body>
   <header class="app-header">
     <div>
-      <p class="eyebrow">File Generator</p>
-      <h1>Генерация файлов</h1>
+      <h1>File Generator</h1>
+      <p class="eyebrow">Нагрузочное тестирование</p>
     </div>
-    <div class="status-pill" id="serverStatus">Проверка...</div>
+    <nav class="app-navigation" aria-label="Разделы"><a href="/" aria-current="page">Генерация</a><a href="/validation">Валидация</a></nav>
+    <div class="header-meta"><span id="buildVersion">Версия: загрузка…</span><div class="status-pill" id="serverStatus" role="status">Подключение…</div></div>
   </header>
 
   <main class="layout">
-    <section class="panel">
+    <section class="panel generation-panel">
       <div class="section-title">
         <h2>Новая задача</h2>
         <span id="estimatedCount">0 файлов</span>
       </div>
 
-      <form id="generationForm" class="form-grid">
-        <label>
-          Тип файла
-          <select name="file_type">
-            <option value="binary">Binary</option>
-            <option value="text">Text</option>
-            <option value="json">JSON</option>
-            <option value="pdf">PDF</option>
-          </select>
-        </label>
+      <form id="generationForm" class="generation-form mode-uniform">
+        <fieldset class="mode-tabs">
+          <legend>Режим нагрузки</legend>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="uniform" checked>
+            <span>
+              <strong>Равномерная</strong>
+            </span>
+          </label>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="bursty">
+            <span>
+              <strong>Рваная</strong>
+            </span>
+          </label>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="malicious">
+            <span>
+              <strong>Malicious</strong>
+            </span>
+          </label>
+          <label class="mode-tab">
+            <input type="radio" name="mode" value="mixed">
+            <span><strong>Смешанный</strong></span>
+          </label>
+        </fieldset>
 
-        <label>
-          Размер, MB
-          <input name="size_mb" type="number" min="1" step="1" value="10" required>
-        </label>
+        <div class="settings-grid">
+          <div class="settings-group">
+            <div class="group-title">Файлы</div>
 
-        <label>
-          Длительность, мин
-          <input name="duration_minutes" type="number" min="1" step="1" value="10" required>
-        </label>
+            <label data-mode-panel="uniform">
+              Тип файла
+              <select name="file_type">
+                <option value="binary">Binary</option>
+                <option value="text">Text</option>
+                <option value="json">JSON</option>
+                <option value="pdf">PDF</option>
+                <option value="exe">EXE</option>
+                <option value="zip">ZIP</option>
+                <option value="zip_password">ZIP + пароль</option>
+              </select>
+            </label>
 
-        <label>
-          Файлов в минуту
-          <input name="rate_per_minute" type="number" min="1" step="1" value="5" required>
-        </label>
+            <fieldset class="type-chip-grid" data-mode-panel="bursty mixed" data-mixed-source="synthetic" hidden>
+              <legend>Синтетические форматы</legend>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="binary" checked>
+                <span>Binary</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="text">
+                <span>Text</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="json">
+                <span>JSON</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="pdf">
+                <span>PDF</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="exe">
+                <span>EXE</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="zip">
+                <span>ZIP</span>
+              </label>
+              <label class="type-chip">
+                <input type="checkbox" name="file_types" value="zip_password">
+                <span>ZIP + пароль</span>
+              </label>
+            </fieldset>
 
-        <button type="submit" class="primary-button">Запустить</button>
+            <fieldset class="type-chip-grid malicious-type-grid" data-mode-panel="malicious mixed" data-mixed-source="samples" hidden>
+              <legend>Форматы образцов</legend>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="doc"><span>DOC</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="docm"><span>DOCM</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="docx"><span>DOCX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="pdf"><span>PDF</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="ppsx"><span>PPSX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="ppt"><span>PPT</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="pptm"><span>PPTM</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="pptx"><span>PPTX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="rar"><span>RAR</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="xls"><span>XLS</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="xlsm"><span>XLSM</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="xlsx"><span>XLSX</span></label>
+              <label class="type-chip"><input type="checkbox" name="malicious_types" value="zip"><span>ZIP</span></label>
+            </fieldset>
+
+            <label data-mode-panel="mixed" data-mixed-source="synthetic" hidden>
+              Размер синтетических файлов
+              <select name="size_mode">
+                <option value="fixed">Фиксированный</option>
+                <option value="range">Диапазон</option>
+              </select>
+            </label>
+
+            <label data-mode-panel="uniform mixed" data-mixed-source="synthetic" data-size-mode="fixed">
+              Размер, MB
+              <input name="size_mb" type="number" min="0.001" step="0.001" value="10" required>
+            </label>
+
+            <div class="range-grid" data-mode-panel="bursty mixed" data-mixed-source="synthetic" data-size-mode="range" hidden>
+              <label>
+                Мин. размер, MB
+                <input name="min_size_mb" type="number" min="0.001" step="0.001" value="0.1">
+              </label>
+              <label>
+                Макс. размер, MB
+                <input name="max_size_mb" type="number" min="0.001" step="0.001" value="10">
+              </label>
+            </div>
+
+            <div class="archive-settings" id="archiveSettings" hidden>
+              <div class="group-title">Архив</div>
+              <label>
+                Глубина вложенности
+                <select name="archive_depth">
+                  <option value="1">1 уровень</option>
+                  <option value="2">2 уровня</option>
+                  <option value="3">3 уровня</option>
+                  <option value="4">4 уровня</option>
+                  <option value="5">5 уровней</option>
+                </select>
+              </label>
+              <label id="archivePasswordRow" hidden>
+                Режим пароля
+                <select name="archive_password_mode">
+                  <option value="static">Статичный пароль</option>
+                  <option value="dynamic">Случайный пароль из списка</option>
+                </select>
+              </label>
+              <label id="archiveStaticPasswordRow" hidden>
+                Пароль архива
+                <input name="archive_password" type="text" value="password">
+              </label>
+              <div class="archive-password-hint" id="archiveDynamicPasswordHint" hidden>
+                Пароль берётся случайно из списка и добавляется в имя файла перед номером.
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="group-title">Поток</div>
+
+            <div class="mixed-controls" data-mode-panel="mixed" hidden>
+              <label>
+                Доля образцов, % файлов
+                <input name="sample_percent" type="number" min="0" max="100" step="1" value="20" required>
+              </label>
+              <label>
+                Характер нагрузки
+                <select name="load_mode">
+                  <option value="uniform">Равномерная</option>
+                  <option value="bursty">Рваная</option>
+                </select>
+              </label>
+              <div class="file-meta">Размер образцов: исходный</div>
+            </div>
+
+            <label>
+              Длительность, мин
+              <input name="duration_minutes" type="number" min="1" step="1" value="10" required>
+            </label>
+
+            <label>
+              <span id="rateLabel">Файлов в минуту</span>
+              <input name="rate_per_minute" type="number" min="1" step="1" value="5" required>
+            </label>
+
+            <div class="generation-summary" id="generationSummary">
+              <strong>50 файлов</strong>
+              <span>Равномерная · Binary · 10 MB</span>
+            </div>
+
+            <button type="submit" class="primary-button"><img src="/icons/play.svg" alt="">Запустить</button>
+          </div>
+        </div>
       </form>
     </section>
 
-    <section class="panel">
+    <section class="panel output-panel">
       <div class="section-title">
-        <h2>Папка вывода</h2>
+        <h2><label for="outputPath">Папка вывода</label></h2>
       </div>
 
       <form id="pathForm" class="path-row">
         <input name="path" id="outputPath" type="text" value="/app/multicheck/storage/input" required>
-        <button type="submit">Сохранить</button>
+        <button type="submit" class="icon-button" title="Сохранить папку" aria-label="Сохранить папку"><img src="/icons/save.svg" alt=""></button>
       </form>
     </section>
 
-    <section class="panel wide">
+    <section class="panel monitor-panel">
       <div class="section-title">
-        <h2>Задачи</h2>
-        <button id="refreshTasks" type="button">Обновить</button>
+        <h2>Мониторинг <span id="taskCount">0</span></h2>
+        <button id="refreshTasks" class="icon-button" type="button" title="Обновить задачи" aria-label="Обновить задачи"><img src="/icons/refresh-cw.svg" alt=""></button>
       </div>
-      <div id="tasks" class="task-list empty">Нет активных задач</div>
+      <div class="monitor-tabs" role="tablist" aria-label="Мониторинг">
+        <button type="button" id="tasksTab" role="tab" aria-controls="tasksPanel" aria-selected="true">Задачи</button>
+        <button type="button" id="machineTab" role="tab" aria-controls="machinePanel" aria-selected="false" tabindex="-1">Машина</button>
+      </div>
+      <div id="tasksPanel" role="tabpanel" aria-labelledby="tasksTab">
+      <div class="monitor-toolbar"><label>Показать<select id="taskFilter"><option value="all">Все задачи</option><option value="active">Активные</option><option value="finished">Завершённые</option></select></label><span id="taskSync" role="status">Загрузка…</span></div>
+      <div id="tasks" class="task-list empty">Загрузка задач…</div>
+      </div>
+      <div id="machinePanel" role="tabpanel" aria-labelledby="machineTab" hidden>
+        <div class="monitor-toolbar"><label>Период<select id="machinePeriod"><option value="300">5 минут</option><option value="900" selected>15 минут</option><option value="3600">1 час</option></select></label><span id="machineSync" role="status">Загрузка…</span></div>
+        <p id="machineScope" class="machine-note"></p>
+        <div id="machineCharts" class="machine-charts"></div>
+      </div>
     </section>
 
     <section class="panel wide">
       <div class="section-title">
         <h2>Файлы</h2>
-        <button id="refreshFiles" type="button">Обновить</button>
+        <button id="refreshFiles" class="icon-button" type="button" title="Обновить файлы" aria-label="Обновить файлы"><img src="/icons/refresh-cw.svg" alt=""></button>
       </div>
       <div class="table-wrap">
         <table>
@@ -94,7 +262,9 @@
     </section>
   </main>
 
-  <div id="toast" class="toast" hidden></div>
-  <script src="/app.js"></script>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/app.js?v=20260910"></script>
+  <script src="/vendor/chart.umd.min.js?v=20260910"></script>
+  <script src="/machine.js?v=20260910"></script>
 </body>
 </html>
