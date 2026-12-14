@@ -2,7 +2,7 @@
     "swagger": "2.0",
     "info": {
         "description": "Генерация файлов, мониторинг задач и машины, проверка документов на конечном SSH/SFTP-сервере. Адрес и протокол API берутся из адреса открытого Swagger UI.\nДля /validation/* нажмите Authorize и введите Bearer \u003cVALIDATION_ADMIN_TOKEN\u003e. Также поддерживается HttpOnly-cookie после POST /validation/session. Генерационные API не защищены этим токеном. Используйте HTTPS или SSH-туннель для передачи секретов.",
-        "title": "File Generator API",
+        "title": "FileStorm API",
         "contact": {},
         "version": "1.1.0"
     },
