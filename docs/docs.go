@@ -1731,7 +1731,7 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "",
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
-	Title:            "File Generator API",
+	Title:            "FileStorm API",
 	Description:      "Генерация файлов, мониторинг задач и машины, проверка документов на конечном SSH/SFTP-сервере. Адрес и протокол API берутся из адреса открытого Swagger UI.\nДля /validation/* нажмите Authorize и введите Bearer <VALIDATION_ADMIN_TOKEN>. Также поддерживается HttpOnly-cookie после POST /validation/session. Генерационные API не защищены этим токеном. Используйте HTTPS или SSH-туннель для передачи секретов.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,

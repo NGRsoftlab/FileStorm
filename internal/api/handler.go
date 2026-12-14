@@ -1,6 +1,6 @@
 package api
 
-// @title File Generator API
+// @title FileStorm API
 // @version 1.1.0
 // @description Генерация файлов, мониторинг задач и машины, проверка документов на конечном SSH/SFTP-сервере. Адрес и протокол API берутся из адреса открытого Swagger UI.
 // @description Для /validation/* нажмите Authorize и введите Bearer <VALIDATION_ADMIN_TOKEN>. Также поддерживается HttpOnly-cookie после POST /validation/session. Генерационные API не защищены этим токеном. Используйте HTTPS или SSH-туннель для передачи секретов.
